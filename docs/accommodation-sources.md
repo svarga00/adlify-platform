@@ -25,32 +25,99 @@ Inzerát nikdy neznamená „voľné" — stav voľné/obsadené vzniká až po 
 
 ## Stav zdrojov
 
-| Zdroj | Stav | robots.txt | Podmienky | Poznámka |
-|---|---|---|---|---|
-| OpenStreetMap (Overpass API, záloha Nominatim) | **zapnutý** | netýka sa (verejné API) | dáta pod licenciou ODbL, treba uviesť „© prispievatelia OpenStreetMap" | Najviac 8 požiadaviek na hľadanie. Bez cien — „na dopyt". |
-| monteurzimmer.de | vypnutý | **neprečítané** | **neprečítané** | čaká na kontrolu |
-| pension.de | vypnutý | **neprečítané** | **neprečítané** | podľa všetkého ten istý prevádzkovateľ ako monteurzimmer.de — overiť |
-| mein-monteurzimmer.de | vypnutý | **neprečítané** | **neprečítané** | čaká na kontrolu |
-| kleinanzeigen.de | vypnutý | **neprečítané** | **neprečítané** | čaká na kontrolu; neoverená informácia z vyhľadávania: blokuje serverové IP adresy |
+Prečítané 3. 12. 2026 (robots.txt a podmienky každého portálu, priamo z ich stránok).
 
-### Prečo sú portály „neprečítané" (3. 12. 2026)
+| Zdroj | Stav | Prečo |
+|---|---|---|
+| OpenStreetMap (Overpass API, záloha Nominatim) | **zapnutý** | Verejné API, dáta pod licenciou ODbL. Bez cien — „na dopyt". |
+| monteurzimmer.de | **zakázané** | Nutzungsbedingungen § 4: bez písomného súhlasu žiadne crawlery, boty, scrapery. |
+| pension.de | **zakázané** | Ten istý prevádzkovateľ (Listaro Group GmbH), tá istá veta v § 4. |
+| mein-monteurzimmer.de | **zakázané** | AGB bod 7: spracovanie elektronickými systémami len s písomným súhlasom; komerčné použitie dát „strikt untersagt". |
+| kleinanzeigen.de | **zakázané** | Nutzungsbedingungen § 5: bez písomného súhlasu žiadne crawlery, spidery, scrapery. |
 
-Vývojové prostredie, v ktorom modul vznikal, nepúšťa na domény portálov (sieťová
-politika odmietla `www.monteurzimmer.de`, `www.pension.de`, `www.mein-monteurzimmer.de`
-aj `www.kleinanzeigen.de`). `robots.txt` ani podmienky sa preto nedali otvoriť a **žiadny
-konektor na portál nebol napísaný**. Nič z tabuľky vyššie pri portáloch nie je záver —
-je to stav „ešte neoverené".
+**Záver: na žiadny zo štyroch portálov konektor nevznikol a bez písomného súhlasu
+prevádzkovateľa nevznikne.** `robots.txt` niektoré stránky technicky povoľuje, ale
+podmienky používania sú výslovné a majú prednosť.
 
-### Čo treba pri každom portáli spraviť
+### monteurzimmer.de — Listaro Group GmbH
 
-1. Otvoriť `https://<doména>/robots.txt` — zapísať sem pravidlá pre `User-agent: *`
-   (Disallow, Crawl-delay) a či sú cesty výsledkov a detailov povolené.
-2. Nájsť AGB / Nutzungsbedingungen a odpísať sem doslova (s číslom paragrafu) vetu
-   o automatizovanom prístupe, crawleroch, „Auslesen" alebo o právach k databáze.
-3. Ak je automatický prístup výslovne zakázaný → konektor **nepísať**, zapísať to sem
-   a osloviť prevádzkovateľa (API, partnerský feed, písomný súhlas).
-4. Ak zakázaný nie je → uložiť jednu stránku výsledkov a jeden detail do
-   `app/lib/lodging/sources/fixtures/`, napísať konektor a test na tej vzorke.
+- `robots.txt`: `User-agent: *` → `Allow: /`, zakázané len `/…/booking-request/` a `/…/dsa-report/`.
+- Allgemeine Nutzungsbedingungen (`/info/nutzungsbedingungen`), **§ 4 Pflichten des Nutzers** —
+  používateľ je povinný zdržať sa toho,
+  > „ohne die ausdrückliche schriftliche Zustimmung von Listaro-Technologien (z. B. Crawler, Bots,
+  > Scraper) einzusetzen, um auf die Listaro-Dienste zuzugreifen und Inhalte zu sammeln"
+
+  a tiež
+  > „Inserate oder Inhalte Dritter zu vervielfältigen, öffentlich zugänglich zu machen, zu verbreiten,
+  > zu bearbeiten oder sonst in einer Art und Weise zu nutzen, die über die bestimmungsgemäße Nutzung
+  > der Listaro-Dienste hinausgeht."
+- AGB (`/info/agb`): „Die Internetseiten der Firma sind Datenbanken, die unter urheberrechtlichen
+  Schutz stehen."
+
+### pension.de — Listaro Group GmbH
+
+- `robots.txt`: `Allow: /`, ale zakázané stránkovanie a filtre hľadania (`/*page=`, `/*sort=`,
+  `/*distance=`, `/*radius=`, `/*minPrice=`, `/*bookingFrom=` …) a jazykové verzie `/en/`, `/nl/`.
+- Allgemeine Nutzungsbedingungen (`/info/nutzungsbedingungen`), **§ 4 Pflichten des Nutzers**:
+  > „ohne die ausdrückliche schriftliche Zustimmung von Listaro Technologien (z.B. Crawler, Bots,
+  > Scraper) einzusetzen, um auf die Listaro-Dienste zuzugreifen und Inhalte zu sammeln"
+
+### mein-monteurzimmer.de — MABACH GmbH & Co. KG
+
+- `robots.txt`: zakázané `/api/*`, `/*/api/`, `/anfrage/`, parametre `locationId`, `localityId`
+  a hľadanie `/monteurzimmer-suchen?limit=*`, `/monteurzimmer-suchen?input=*`.
+- AGB (`/agb`), **bod 7 Urheber- und Nutzungsrechte**:
+  > „Ohne ausdrückliche schriftliche Genehmigung des Betreibers, darf der Inhalt dieses Portals in
+  > keiner Form reproduziert oder unter Verwendung elektronischer Systeme verarbeitet, vervielfältigt
+  > oder verbreitet werden, soweit das geltende Urheberrecht dies nicht ausdrücklich erlaubt."
+
+  > „Das Portal gilt als Datenbank und genießt daher nach §§ 87a ff. Urhebergesetz (UrhG) einen
+  > besonderen urheberrechtsähnlichen Schutz. Aus diesem Grund ist für andere Vermietungsportale,
+  > Zimmervermittlungen, kostenpflichtige Telefonauskünfte oder sonstige Personen mit kommerziellem
+  > Nutzungsinteresse, die Verwendung der hier bereitgestellten Daten strikt untersagt."
+
+### kleinanzeigen.de
+
+- `robots.txt`: dlhý zoznam zákazov; zakázané sú okrem iného hľadania s okruhom
+  (`/*/k0*r30`, `/*/l*r50`, `/*/c*r10` …), triedenie, ceny, `/search`, `/api`, `/*.json`.
+- Nutzungsbedingungen (`themen.kleinanzeigen.de/nutzungsbedingungen/`), **§ 5 Besondere Pflichten
+  des Nutzers**:
+  > „ohne die ausdrückliche schriftliche Zustimmung von Kleinanzeigen Crawler, Spider, Scraper oder
+  > andere automatisierte Mechanismen zu nutzen, um auf die Kleinanzeigen-Dienste zuzugreifen und
+  > Inhalte zu sammeln"
+
+  a zákaz obchádzať opatrenia, ktoré prístup obmedzujú.
+
+### Čo sa dá robiť namiesto konektorov
+
+1. **Požiadať o písomný súhlas alebo API.** Listaro Group GmbH (monteurzimmer.de + pension.de,
+   jeden súhlas pre oba) a MABACH GmbH & Co. KG (mein-monteurzimmer.de). Návrh e-mailu je nižšie.
+   Pri kleinanzeigen.de je súhlas pre malú firmu málo pravdepodobný.
+2. **Ručné pridanie ponuky.** Človek si portál otvorí v prehliadači ako bežný používateľ a ponuku,
+   ktorá sa mu páči, prepíše do hľadania (odkaz, cena, kontakt). Appka dopočíta cenu na osobu
+   a noc a cestu na stavbu a ponuka ide do dopytov rovnako ako ostatné. To podmienky neporušuje.
+3. **Platený zdroj s licenciou** (napr. Google Places API) — má kontakty, nemá ceny.
+
+### Návrh žiadosti o súhlas (po nemecky)
+
+> Betreff: Anfrage: Nutzung Ihrer Inserate für unsere interne Unterkunftssuche
+>
+> Sehr geehrte Damen und Herren,
+>
+> wir sind ein slowakisches Unternehmen (DANUBRA s. r. o.), das Handwerker-Teams auf Baustellen in
+> Deutschland einsetzt. Für diese Teams suchen wir regelmäßig Monteurunterkünfte und nutzen dafür
+> Ihr Portal.
+>
+> Wir möchten die Suche in unser internes Planungswerkzeug einbinden: Ein Mitarbeiter gibt
+> Baustelle, Zeitraum und Personenzahl ein, das Werkzeug ruft die passenden Inserate ab und zeigt
+> Preis, Kapazität und Entfernung zur Baustelle. Die Anfrage an den Vermieter stellt weiterhin ein
+> Mensch. Es geht um wenige Suchen pro Woche, höchstens eine Abfrage alle zwei Sekunden, ohne
+> Speicherung von Beschreibungen oder Fotos und mit Link auf Ihr Originalinserat.
+>
+> Gemäß Ihren Nutzungsbedingungen ist dafür Ihre schriftliche Zustimmung erforderlich. Würden Sie
+> uns diese erteilen, oder bieten Sie eine Schnittstelle (API) bzw. einen Partnerzugang an?
+>
+> Vielen Dank und freundliche Grüße
 
 ## OpenStreetMap — podrobnosti
 

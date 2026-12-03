@@ -44,7 +44,10 @@ function ok(c, msg, d) { if (c) { passed++; console.log(`  ✓ ${msg}`); } else 
   eq(S.active(), ['osm'], 'zapnutý je len zdroj s overenými podmienkami');
   eq(S.pick(['monteurzimmer', 'osm', 'neexistuje']), ['osm'], 'nezapnutý ani neznámy zdroj sa nespustí, ani keď príde z formulára');
   eq(S.pick([]), ['osm'], 'prázdny výber = všetky zapnuté');
-  ok(S.SOURCES.filter(s => !s.active).every(s => /podmienok/.test(s.note)), 'pri vypnutom zdroji je napísané prečo');
+  ok(S.SOURCES.filter(s => !s.active).every(s => /zakazujú automatický prístup/.test(s.note) && s.forbidden && /^https:\/\//.test(s.url)), 'pri vypnutom zdroji je napísané prečo a kde si ho otvoriť ručne');
+  const doc = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', '..', 'docs', 'accommodation-sources.md'), 'utf8');
+  ok(S.SOURCES.every(s => doc.includes(s.label.split(' ')[0])) && S.SOURCES.filter(s => s.forbidden).every(s => !require('./index.js').CONNECTORS[s.id]),
+    'každý zdroj má zápis v docs/accommodation-sources.md a zakázaný portál nemá konektor');
   const k = (o) => S.cacheKey({ site: { lat: 48.3706, lng: 10.8978 }, radius_km: 25, date_from: '2027-01-18', date_to: '2027-02-01', persons: 4, ...o });
   ok(k({}) === k({ site: { lat: 48.3707, lng: 10.8979 } }) && k({}) !== k({ persons: 5 }) && k({}) !== k({ radius_km: 30 }) && k({}) !== k({ date_to: '2027-02-02' }),
     'kľúč cache: to isté miesto, okruh, termín a počet osôb');

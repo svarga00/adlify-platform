@@ -85,12 +85,13 @@
       this.watch();
     },
 
-    /** Veta o zdrojoch: čo beží a čo čaká — aby nikto nečakal ceny z portálov, ktoré ešte nie sú zapnuté. */
+    /** Veta o zdrojoch: kde sa hľadá samo a ktoré portály si treba otvoriť ručne (ich podmienky automat zakazujú). */
     sourcesNote() {
       const all = SRC().SOURCES, off = all.filter(s => !s.active);
       if (!off.length) return '';
-      return `<div class="notebox" style="margin:0 0 12px;">${Icon('info', 14)} Hľadá sa v: <b>${all.filter(s => s.active).map(s => esc(s.label)).join(', ')}</b>.
-        Portály ${off.map(s => esc(s.label)).join(', ')} sa pridajú po kontrole ich podmienok.${UI.tip('Automatický prístup na portál zapneme až po prečítaní jeho robots.txt a podmienok používania. Dovtedy sú výsledky z otvorenej mapy OpenStreetMap — bez cien, tie sú „na dopyt".')}</div>`;
+      const link = (s) => (s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>` : esc(s.label));
+      return `<div class="notebox" style="margin:0 0 12px;">${Icon('info', 14)} Hľadá sa v: <b>${all.filter(s => s.active).map(s => esc(s.label)).join(', ')}</b> (bez cien).
+        Portály ${off.map(link).join(', ')} si treba otvoriť ručne — automatické čítanie ich podmienky zakazujú.${UI.tip('Podmienky všetkých štyroch portálov zakazujú crawlery a scrapery bez písomného súhlasu prevádzkovateľa. Bežné prezeranie v prehliadači zakázané nie je. Čo presne hovoria, je v docs/accommodation-sources.md.')}</div>`;
     },
 
     listConfig() {
@@ -161,11 +162,11 @@
           <div class="btn-row" style="flex-wrap:wrap;gap:4px 16px;">
             ${NZ().REQUIREMENTS.map(([k, l]) => UI.field(`req_${k}`, l, { type: 'checkbox', value: false })).join('')}
           </div>
-          <div class="form-section">Zdroje${UI.tip('Kde sa hľadá. Každý portál sa zapne až po kontrole jeho podmienok používania.')}</div>
+          <div class="form-section">Zdroje${UI.tip('Kde sa hľadá. Portál sa dá zapnúť len vtedy, keď jeho podmienky automatické čítanie dovoľujú alebo keď na to dá prevádzkovateľ písomný súhlas.')}</div>
           <div class="btn-row" style="flex-wrap:wrap;gap:4px 16px;">
             ${src.filter(s => s.active).map(s => UI.field(`src_${s.id}`, s.label, { type: 'checkbox', value: true, tip: s.note })).join('')}
           </div>
-          ${src.some(s => !s.active) ? `<p class="card-note">Zatiaľ vypnuté: ${src.filter(s => !s.active).map(s => esc(s.label)).join(', ')} — čakajú na kontrolu podmienok portálu.</p>` : ''}
+          ${src.some(s => !s.active) ? `<p class="card-note">Bez automatického hľadania: ${src.filter(s => !s.active).map(s => esc(s.label)).join(', ')} — ich podmienky ho bez písomného súhlasu zakazujú.</p>` : ''}
           <div class="regimebox">Inzerát neznamená voľné miesto. Či je v termíne voľno, povie až majiteľ.</div>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" onclick="UI.closeModal()">Zrušiť</button>
