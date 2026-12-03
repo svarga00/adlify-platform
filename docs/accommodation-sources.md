@@ -27,7 +27,7 @@ Inzerát nikdy neznamená „voľné" — stav voľné/obsadené vzniká až po 
 
 | Zdroj | Stav | robots.txt | Podmienky | Poznámka |
 |---|---|---|---|---|
-| OpenStreetMap (Overpass API) | **zapnutý** | netýka sa (verejné API) | dáta pod licenciou ODbL, treba uviesť „© prispievatelia OpenStreetMap" | Jedna požiadavka na hľadanie. Bez cien — „na dopyt". |
+| OpenStreetMap (Overpass API, záloha Nominatim) | **zapnutý** | netýka sa (verejné API) | dáta pod licenciou ODbL, treba uviesť „© prispievatelia OpenStreetMap" | Najviac 8 požiadaviek na hľadanie. Bez cien — „na dopyt". |
 | monteurzimmer.de | vypnutý | **neprečítané** | **neprečítané** | čaká na kontrolu |
 | pension.de | vypnutý | **neprečítané** | **neprečítané** | podľa všetkého ten istý prevádzkovateľ ako monteurzimmer.de — overiť |
 | mein-monteurzimmer.de | vypnutý | **neprečítané** | **neprečítané** | čaká na kontrolu |
@@ -54,8 +54,15 @@ je to stav „ešte neoverené".
 
 ## OpenStreetMap — podrobnosti
 
-- Zdroj: Overpass API (`overpass-api.de` a zrkadlá), dotaz `tourism = hotel | guest_house |
-  hostel | motel | apartment | chalet` v okruhu stavby.
+- Zdroj: Overpass API, dotaz `tourism = hotel | guest_house | hostel | motel | apartment | chalet`
+  v okruhu stavby. Verejné servery bývajú preťažené (504/429) — prvé ostré hľadanie
+  (Papenburg, 3. 12. 2026) skončilo chybou 504 na všetkých. Preto sa skúšajú štyri servery
+  za sebou (`overpass-api.de`, `overpass.private.coffee`, `overpass.kumi.systems`,
+  `maps.mail.ru`) a hlavný ešte raz po 6 sekundách.
+- Záloha, keď Overpass neodpovie nikde: Nominatim, tri hľadania (`[hotel]`, `[guest house]`,
+  `[apartment]`) v obdĺžniku okolo stavby. Spolu najviac 8 požiadaviek na hľadanie, jedna
+  za 2 sekundy. **Záloha je overená len testom na ručne zostavenej vzorke, nie naživo.**
+- Pri chybe je v `source_errors.osm` napísané, ktorý server čo odpovedal.
 - Licencia dát: Open Database License (ODbL). V appke je pri výsledkoch uvedené
   „© prispievatelia OpenStreetMap" s odkazom na openstreetmap.org/copyright.
 - Geokódovanie adries: Nominatim (1 dotaz za sekundu, výsledky v `danubra_geocode_cache`).

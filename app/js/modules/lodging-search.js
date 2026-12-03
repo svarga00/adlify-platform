@@ -389,8 +389,11 @@
           { key: 'cena', type: 'toggle', label: 'S cenou', test: (r) => r.price_pppn != null },
         ],
         sort: { key: 'min', dir: 1 },
-        empty: { ico: 'bed', title: 'Nič sa nenašlo', sub: 'V zadanom okruhu nie je žiadne ubytovanie. Skúste väčší okruh.',
-          cta: `<button class="btn btn-outline" onclick="Hunt.form({ subcontract_id: '${s.subcontract_id || ''}' })">${Icon('search', 14)} Nové hľadanie</button>` },
+        empty: Object.keys(s.source_errors || {}).some(k => k !== 'routing')
+          ? { ico: 'alert', title: 'Zdroj neodpovedal', sub: 'Hľadanie dobehlo, ale zdroj ubytovaní nevrátil nič — chyba je napísaná vyššie. Zvyčajne pomôže skúsiť to o pár minút znova.',
+            cta: `<button class="btn btn-primary" onclick="Hunt.again('${s.id}')">${Icon('repeat', 14)} Hľadať znova</button>` }
+          : { ico: 'bed', title: 'Nič sa nenašlo', sub: 'V zadanom okruhu nie je žiadne ubytovanie. Skúste väčší okruh.',
+            cta: `<button class="btn btn-outline" onclick="Hunt.form({ subcontract_id: '${s.subcontract_id || ''}' })">${Icon('search', 14)} Nové hľadanie</button>` },
         export: { name: ['ubytovanie', 'hladanie'] },
       };
     },
