@@ -12,7 +12,8 @@ const { esc, each, cls, num, plural, LOCALE } = require('../../shared/h');
 const { T: C, rate, PHONE, tel, langReqBox, spokenField } = require('../common');
 const { icon } = require('../../shared/icons');
 
-const WA = '421910523858';
+// WhatsApp je na tom istom čísle ako telefón (web/shared/company.js).
+const WA = PHONE.replace(/\D/g, '');
 
 const T = {
   sk: {
@@ -341,7 +342,7 @@ module.exports = async function render(ctx) {
     title: job.title, description: desc,
     ...(job.publishedAt ? { datePosted: String(job.publishedAt).slice(0, 10) } : {}),
     employmentType: 'CONTRACTOR',
-    hiringOrganization: { '@type': 'Organization', name: 'DANUBRA', legalName: 'Partner und Service s. r. o.', sameAs: 'https://danubra.sk' },
+    hiringOrganization: { '@type': 'Organization', name: 'DANUBRA', legalName: 'DANUBRA s. r. o.', sameAs: 'https://danubra.sk' },
     jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: job.city, addressCountry: job.country } },
     ...(job.rateMin != null ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'EUR', value: { '@type': 'QuantitativeValue', unitText: 'HOUR', minValue: job.rateMin, maxValue: job.rateMax != null ? job.rateMax : job.rateMin } } } : {}),
     image: job.image, url,

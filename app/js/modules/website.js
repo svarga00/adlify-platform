@@ -112,10 +112,8 @@
       return `<div class="card card-pad"><form id="web-contacts" onsubmit="event.preventDefault();Web.saveContacts()">
         <div class="form-section">danubra.sk${UI.tip('Číslo alebo e-mail sa vymení na celom webe danubra.sk naraz: v hlavičke, v päte, na stránke Kontakt aj v tlačidlách na zavolanie. Potvrdzovacie e-maily uchádzačom majú vlastné číslo v Nastavenia → Schránky.')}</div>
         <div class="form-grid">
-          ${UI.field('sk_phone1', 'Telefón (hlavný)', { value: v('sk', 'phone1'), placeholder: D.sk.phone1,
+          ${UI.field('sk_phone1', 'Telefón', { value: v('sk', 'phone1'), placeholder: D.sk.phone1,
             tip: 'Nahradí na webe všade číslo, ktoré je sivo v poli. Píšte s predvoľbou, napr. +421 910 123 456 — inak tlačidlo na zavolanie z mobilu nebude fungovať.' })}
-          ${UI.field('sk_phone2', 'Telefón (druhý)', { value: v('sk', 'phone2'), placeholder: D.sk.phone2,
-            tip: 'Druhé číslo, ktoré je na webe vedľa hlavného. Nahradí sa všade to sivé číslo.' })}
           ${UI.field('sk_email', 'E-mail', { type: 'email', value: v('sk', 'email'), placeholder: D.sk.email })}
           ${UI.field('whatsapp', 'WhatsApp', { value: c.whatsapp || '', placeholder: D.whatsapp,
             tip: 'Číslo, na ktoré sa otvorí WhatsApp po kliknutí na tlačidlo WhatsApp na webe. Na tom čísle musí byť WhatsApp; píšte ho s predvoľbou, napr. +421.' })}
@@ -134,7 +132,7 @@
     },
     async saveContacts() {
       const d = UI.formData(document.getElementById('web-contacts'));
-      const contacts = { sk: { phone1: d.sk_phone1, phone2: d.sk_phone2, email: d.sk_email }, eu: { phone: d.eu_phone, email: d.eu_email }, whatsapp: d.whatsapp };
+      const contacts = { sk: { phone1: d.sk_phone1, email: d.sk_email }, eu: { phone: d.eu_phone, email: d.eu_email }, whatsapp: d.whatsapp };
       if (await this.save('contacts', contacts) && await this.save('company', { ...val(this.rows, 'company', {}), md: d.md })) {
         UI.toast('Uložené — na webe do 5 minút', 'ok');
       }

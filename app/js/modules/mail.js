@@ -600,7 +600,7 @@
           <div class="fld-full">${UI.field('sig_enabled', 'Grafický podpis DANUBRA (logo, meno, kontakty)', { type: 'checkbox', value: !!c.enabled })}</div>
           ${UI.field('sig_name', 'Meno', { value: c.name || '', placeholder: 'Štefan Varga' })}
           ${UI.field('sig_role', 'Funkcia', { value: c.role || '', placeholder: 'Koordinátor projektov' })}
-          ${UI.field('sig_phone', 'Telefón', { value: c.phone || '', placeholder: '+421 910 523 858' })}
+          ${UI.field('sig_phone', 'Telefón', { value: c.phone || '', placeholder: '+421 910 523 958' })}
           ${UI.field('sig_lang', 'Jazyk podpisu', { value: c.lang || 'sk', options: [['sk', 'Slovensky (danubra.sk)'], ['de', 'Nemecky (danubra.eu)']] })}
           ${UI.field('sig_cta_label', 'Odkaz pod podpisom (text)', { value: c.cta_label || '', placeholder: 'prázdne = podľa jazyka' })}
           ${UI.field('sig_cta_url', 'Odkaz pod podpisom (adresa)', { value: c.cta_url || '', placeholder: 'https://danubra.sk' })}

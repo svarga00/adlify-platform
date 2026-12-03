@@ -19,7 +19,8 @@ const { LANGS, SPOKEN } = require('../shared/sites');
 const PROF = require('../shared/professions');
 const { icon } = require('../shared/icons');
 
-const PHONE = '+421 910 523 858', PHONE2 = '+421 910 523 958', MAIL = 'info@danubra.sk';
+const { COMPANY, PHONE } = require('../shared/company');
+const MAIL = 'info@danubra.sk';
 const tel = (p) => `tel:${p.replace(/\s+/g, '')}`;
 
 const T = {
@@ -258,10 +259,10 @@ function footer(ctx) {
   <div class="ftr-in">
     ${logo({ href: ctx.url('home'), light: true, draw: false })}
     <nav class="ftr-links"><a href="${esc(ctx.url('privacy'))}">${esc(t.foot.privacy)}</a><a href="${esc(ctx.url('cookies'))}">${esc(t.foot.cookies)}</a></nav>
-    <span class="ftr-copy">© ${new Date().getFullYear()} DANUBRA · Partner und Service s. r. o. · IČO 57553921</span>
+    <span class="ftr-copy">© ${new Date().getFullYear()} ${COMPANY.name} · IČO ${COMPANY.ico}</span>
     <a class="ftr-x" href="${esc(eu)}">${esc(t.foot.b2b)} → <span>danubra.eu</span></a>
   </div>
 </footer>`;
 }
 
-module.exports = { T, PHONE, PHONE2, MAIL, tel, rate, start, facets, header, footer, langMenu, chev, flag, plural, langReqBox, spokenField };
+module.exports = { T, PHONE, MAIL, tel, rate, start, facets, header, footer, langMenu, chev, flag, plural, langReqBox, spokenField };

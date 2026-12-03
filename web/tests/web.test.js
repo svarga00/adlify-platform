@@ -194,10 +194,13 @@ const get = (p, o = {}) => handle({ method: 'GET', host: o.host || 'adlify-app.n
   ok(plural('bg', 1, ['обява', 'обяви']) === 'обява' && plural('bg', 4, ['обява', 'обяви']) === 'обяви', 'bulharské množné číslo');
 
   console.log('Značka DANUBRA: domény a staré adresy');
-  ok(/Partner und Service s\. r\. o\./.test((await get('/danubra-eu/de/impressum')).body)
-    && /DANUBRA ist eine Marke der Partner und Service s\. r\. o\./.test((await get('/danubra-eu/de/impressum')).body), 'Impressum: firma zostáva, DANUBRA je jej značka');
-  ok(/DANUBRA je obchodná značka tejto spoločnosti/.test((await get('/danubra-sk/sk/ochrana-osobnych-udajov')).body), 'ochrana údajov: prevádzkovateľ je firma, DANUBRA jej značka');
-  ok(/"hiringOrganization":\{"@type":"Organization","name":"DANUBRA","legalName":"Partner und Service s\. r\. o\."/.test((await get(`${SITES.sk.prefix}/sk/ponuky/${slug}`, { deps: { ads: async () => [{ ...DEMO_ADS[0], demo: false }] } })).body),
+  const imp = (await get('/danubra-eu/de/impressum')).body;
+  ok(/<b>DANUBRA s\. r\. o\.<\/b>/.test(imp) && /Ulica Jozefa Adamca 9983\/24/.test(imp) && /917 01 Trnava/.test(imp) && /57839875/.test(imp) && /64552\/T/.test(imp)
+    && !/Marke der/.test(imp), 'Impressum: DANUBRA s. r. o., sídlo Trnava, IČO a register (bez „Marke der …")');
+  const gdpr = (await get('/danubra-sk/sk/ochrana-osobnych-udajov')).body;
+  ok(/spoločnosť DANUBRA s\. r\. o\., so sídlom Ulica Jozefa Adamca 9983\/24, 917 01 Trnava, IČO 57839875/.test(gdpr) && !/obchodná značka/.test(gdpr),
+    'ochrana údajov: prevádzkovateľ je DANUBRA s. r. o.');
+  ok(/"hiringOrganization":\{"@type":"Organization","name":"DANUBRA","legalName":"DANUBRA s\. r\. o\."/.test((await get(`${SITES.sk.prefix}/sk/ponuky/${slug}`, { deps: { ads: async () => [{ ...DEMO_ADS[0], demo: false }] } })).body),
     'štruktúrované dáta ponuky: DANUBRA, právne meno firmy');
   // Edge funkcia (naostro): nové domény sa prepíšu na web, staré punds.* presmerujú 301 na danubra.*.
   const edgeSrc = fs.readFileSync(pth.join(__dirname, '..', 'edge', 'danubra-host.js'), 'utf8');

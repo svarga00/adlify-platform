@@ -10,20 +10,21 @@
 const { esc, each } = require('../../shared/h');
 const { icon } = require('../../shared/icons');
 const { PHONE, MAIL, tel } = require('../common');
+const CO = require('../../shared/company').COMPANY;
 
 /** Geschäftsführer — doplniť, keď ho klient potvrdí. */
 const MD = '';
 
 const T = {
   de: {
-    title: 'Impressum | DANUBRA', desc: 'Impressum von danubra.eu – Partner und Service s. r. o., Nové Zámky, Slowakei. Angaben gemäß § 5 DDG.',
+    title: 'Impressum | DANUBRA', desc: 'Impressum von danubra.eu – DANUBRA s. r. o., Trnava, Slowakei. Angaben gemäß § 5 DDG.',
     home: 'Startseite', h1: 'Impressum', sub: 'Angaben gemäß § 5 DDG',
     warn: 'Entwurf: Felder in eckigen Klammern vor Veröffentlichung ergänzen und den Text rechtlich prüfen lassen.',
     ph: '[Name folgt]',
     provider: 'Anbieter', contact: 'Kontakt', rep: 'Vertretung', register: 'Register', tax: 'Steuern', resp: 'Verantwortlich für den Inhalt',
-    country: 'Slowakische Republik', brand: 'DANUBRA ist eine Marke der Partner und Service s. r. o.', phone: 'Telefon', mail: 'E-Mail', web: 'Web',
-    md: 'Vertreten durch den Geschäftsführer', reg: 'Handelsregister: Obchodný register Okresného súdu Nitra', regNo: 'Abteilung: Sro, Einlage-Nr.: 69265/N', ico: 'IČO (Reg.-Nr.): 57553921',
-    vat: 'USt-IdNr.: SK2122816839', stnr: 'Steuernummer (DE): 214/633/08265',
+    country: 'Slowakische Republik', phone: 'Telefon', mail: 'E-Mail', web: 'Web',
+    md: 'Vertreten durch den Geschäftsführer', reg: 'Handelsregister: Obchodný register Okresného súdu Trnava', regNo: 'Abteilung: Sro, Einlage-Nr.: 64552/T', ico: 'IČO (Reg.-Nr.): 57839875',
+    vat: 'USt-IdNr.: SK2123321761', stnr: 'Steuernummer (DE): 214/633/08265',
     respP: 'nach § 18 Abs. 2 MStV', respA: 'Anschrift wie oben',
     privK: 'Datenschutz', privH: 'Datenschutzerklärung', privP: 'Wie wir mit Ihren Daten umgehen – insbesondere bei Anfragen über das Formular –, lesen Sie in unserer Datenschutzerklärung.', privL: 'Zur Datenschutzerklärung',
     secs: [
@@ -37,14 +38,14 @@ const T = {
     ],
   },
   en: {
-    title: 'Imprint | DANUBRA', desc: 'Imprint (legal notice) of danubra.eu – Partner und Service s. r. o., Nové Zámky, Slovakia. Information pursuant to § 5 DDG.',
+    title: 'Imprint | DANUBRA', desc: 'Imprint (legal notice) of danubra.eu – DANUBRA s. r. o., Trnava, Slovakia. Information pursuant to § 5 DDG.',
     home: 'Home', h1: 'Imprint', sub: 'Information pursuant to § 5 of the German Digital Services Act (DDG)',
     warn: 'Draft: complete the fields in square brackets and have the text legally reviewed before publication.',
     ph: '[name to follow]',
     provider: 'Provider', contact: 'Contact', rep: 'Represented by', register: 'Register', tax: 'Tax', resp: 'Responsible for content',
-    country: 'Slovak Republic', brand: 'DANUBRA is a brand of Partner und Service s. r. o.', phone: 'Phone', mail: 'Email', web: 'Web',
-    md: 'Managing director', reg: 'Commercial Register: Obchodný register Okresného súdu Nitra (District Court Nitra)', regNo: 'Section: Sro, file no.: 69265/N', ico: 'Company ID (IČO): 57553921',
-    vat: 'VAT ID: SK2122816839', stnr: 'German tax number: 214/633/08265',
+    country: 'Slovak Republic', phone: 'Phone', mail: 'Email', web: 'Web',
+    md: 'Managing director', reg: 'Commercial Register: Obchodný register Okresného súdu Trnava (District Court Trnava)', regNo: 'Section: Sro, file no.: 64552/T', ico: 'Company ID (IČO): 57839875',
+    vat: 'VAT ID: SK2123321761', stnr: 'German tax number: 214/633/08265',
     respP: 'pursuant to § 18 (2) MStV', respA: 'Address as above',
     privK: 'Privacy', privH: 'Privacy policy', privP: 'How we handle your data – in particular for enquiries sent via the form – is explained in our privacy policy.', privL: 'Read the privacy policy',
     secs: [
@@ -68,7 +69,7 @@ async function render(ctx) {
   // bolo potichu neúplné), ale ukáže jasný zástupný text aj naostro.
   const who = md ? esc(md) : ph;
   const cards = [
-    [t.provider, ['<b>Partner und Service s. r. o.</b>', 'Podzámska 9468/4A', '940 71 Nové Zámky', esc(t.country), `<small>${esc(t.brand)}</small>`]],
+    [t.provider, [`<b>${esc(CO.name)}</b>`, esc(CO.street), esc(`${CO.zip} ${CO.city}`), esc(t.country)]],
     [t.contact, [`<b>${esc(t.phone)}: <a href="${tel(PHONE)}">${esc(PHONE)}</a></b>`, `${esc(t.mail)}: <a href="mailto:${MAIL}">${MAIL}</a>`, `${esc(t.web)}: danubra.eu`]],
     who && [t.rep, [`<b>${esc(t.md)}: ${who}</b>`]],
     [t.register, [`<b>${esc(t.reg)}</b>`, esc(t.regNo), esc(t.ico)]],

@@ -108,9 +108,9 @@ const T = {
     person: 'Ihr Ansprechpartner', role: 'Projektkoordination Deutschland', hours: 'Mo–Fr 8:00–16:00 · Antwort auf Deutsch',
     nextH: 'So geht es weiter',
     next: [['Anfrage', 'Wir prüfen Ihren Bedarf.'], ['Angebot', 'Passende Profile und Konditionen, meist innerhalb von 1–3 Tagen.'], ['Einsatz', 'Anreise, Unterkunft und Start auf der Baustelle.']],
-    seat: 'Firmensitz', addr: 'Podzámska 9468/4A, 940 71 Nové Zámky, Slowakei', route: 'In Google Maps öffnen',
-    dataH: 'Firmendaten', data: [['Firma', 'Partner und Service s. r. o.'], ['IČO (Reg.-Nr.)', '57553921'], ['USt-IdNr.', 'SK2122816839'],
-      ['Register', 'Obchodný register Okresného súdu Nitra, Abt. Sro, Nr. 69265/N']],
+    seat: 'Firmensitz', addr: 'Ulica Jozefa Adamca 9983/24, 917 01 Trnava, Slowakei', route: 'In Google Maps öffnen',
+    dataH: 'Firmendaten', data: [['Firma', 'DANUBRA s. r. o.'], ['IČO (Reg.-Nr.)', '57839875'], ['USt-IdNr.', 'SK2123321761'],
+      ['Register', 'Obchodný register Okresného súdu Trnava, Abt. Sro, Nr. 64552/T']],
     md: 'Geschäftsführer', mdPh: '[Name folgt]', imprint: 'Zum Impressum',
   },
   en: {
@@ -121,9 +121,9 @@ const T = {
     person: 'Your contact person', role: 'Project coordination Germany', hours: 'Mon–Fri 8:00–16:00 · German and English',
     nextH: 'What happens next',
     next: [['Enquiry', 'We review your requirements.'], ['Proposal', 'Matching profiles and terms, usually within 1–3 days.'], ['Deployment', 'Travel, accommodation and start on site.']],
-    seat: 'Registered office', addr: 'Podzámska 9468/4A, 940 71 Nové Zámky, Slovakia', route: 'Open in Google Maps',
-    dataH: 'Company details', data: [['Company', 'Partner und Service s. r. o.'], ['Company ID (IČO)', '57553921'], ['VAT ID', 'SK2122816839'],
-      ['Register', 'Commercial Register of the District Court Nitra, section Sro, file no. 69265/N']],
+    seat: 'Registered office', addr: 'Ulica Jozefa Adamca 9983/24, 917 01 Trnava, Slovakia', route: 'Open in Google Maps',
+    dataH: 'Company details', data: [['Company', 'DANUBRA s. r. o.'], ['Company ID (IČO)', '57839875'], ['VAT ID', 'SK2123321761'],
+      ['Register', 'Commercial Register of the District Court Trnava, section Sro, file no. 64552/T']],
     md: 'Managing director', mdPh: '[name to follow]', imprint: 'View imprint',
   },
 };
@@ -132,7 +132,7 @@ const phoneIco = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" ar
 
 async function render(ctx) {
   const t = T[ctx.lang];
-  const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Podzámska 9468/4A, 940 71 Nové Zámky');
+  const maps = require('../../shared/company').MAPS;
   const data = ctx.prod ? t.data : [...t.data, [t.md, t.mdPh]];
   const body = `
 <section class="eu-chero">

@@ -1,6 +1,6 @@
 # DANUBRA web — danubra.sk a danubra.eu
 
-Dva weby jednej značky **DANUBRA** (značka spoločnosti Partner und Service s. r. o. — tá zostáva v Impressum, ochrane údajov a právnych riadkoch):
+Dva weby jednej značky **DANUBRA** (firma DANUBRA s. r. o., Trnava — názov, sídlo, IČO a telefón sú na jednom mieste v `shared/company.js`):
 
 | web | pre koho | jazyky | cieľ |
 |---|---|---|---|

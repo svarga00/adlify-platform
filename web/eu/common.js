@@ -9,7 +9,8 @@ const PROF = require('../shared/professions');
 const { langMenu, chev, flag } = require('../sk/common');
 const { LANGS } = require('../shared/sites');
 
-const PHONE = '+421 910 523 958', MAIL = 'info@danubra.eu';
+const { COMPANY, PHONE } = require('../shared/company');
+const MAIL = 'info@danubra.eu';
 const tel = (p) => `tel:${p.replace(/\s+/g, '')}`;
 
 const T = {
@@ -90,7 +91,7 @@ function footer(ctx) {
   <div class="ftr-in">
     ${logo({ href: ctx.url('home'), light: true, draw: false })}
     <nav class="ftr-links"><a href="${esc(ctx.url('imprint'))}">${esc(t.foot.imprint)}</a><a href="${esc(ctx.url('privacy'))}">${esc(t.foot.privacy)}</a></nav>
-    <span class="ftr-copy">© ${new Date().getFullYear()} DANUBRA · Partner und Service s. r. o. · Nové Zámky, SK</span>
+    <span class="ftr-copy">© ${new Date().getFullYear()} ${COMPANY.name} · ${COMPANY.city}, SK</span>
     <a class="ftr-x" href="${esc(sk)}">${esc(t.foot.jobs)} → <span>danubra.sk</span></a>
   </div>
 </footer>`;
