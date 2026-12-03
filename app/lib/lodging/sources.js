@@ -12,6 +12,8 @@
 //   1. sú prečítané jeho robots.txt a podmienky a automatický prístup
 //      nezakazujú (zápis v docs/accommodation-sources.md),
 //   2. má konektor s testom na uloženej vzorke HTML.
+// Zdroj s `forbidden: true` automatický prístup výslovne zakazuje — konektor
+// sa naň nepíše; appka naň vie len odkázať, aby si ho človek otvoril sám.
 //
 // Pravidlá pre všetky zdroje (LIMITS) stráži app/lib/lodging/sources/client.js.
 // ============================================================================
@@ -24,14 +26,17 @@
     timeoutMs: 15000,   // jedna požiadavka
   });
 
-  const WAIT = 'Čaká na kontrolu podmienok portálu (robots.txt a AGB) — docs/accommodation-sources.md.';
+  // Podmienky portálov sú prečítané (3. 12. 2026, docs/accommodation-sources.md):
+  // všetky štyri zakazujú automatický prístup bez písomného súhlasu. Konektor
+  // preto nemajú a `active` ostáva false, kým súhlas nie je.
+  const NO = (kde) => `Podmienky portálu (${kde}) zakazujú automatický prístup bez písomného súhlasu.`;
   const SOURCES = [
     { id: 'osm', label: 'OpenStreetMap', active: true,
       note: 'Hotely, penzióny a apartmány z otvorenej mapy. Ceny v nej nie sú — sú „na dopyt".' },
-    { id: 'monteurzimmer', label: 'monteurzimmer.de', active: false, note: WAIT },
-    { id: 'pension', label: 'pension.de', active: false, note: WAIT },
-    { id: 'mein-monteurzimmer', label: 'mein-monteurzimmer.de', active: false, note: WAIT },
-    { id: 'kleinanzeigen', label: 'kleinanzeigen.de', active: false, note: WAIT },
+    { id: 'monteurzimmer', label: 'monteurzimmer.de', active: false, forbidden: true, url: 'https://www.monteurzimmer.de/', note: NO('§ 4 Nutzungsbedingungen') },
+    { id: 'pension', label: 'pension.de', active: false, forbidden: true, url: 'https://www.pension.de/', note: NO('§ 4 Nutzungsbedingungen') },
+    { id: 'mein-monteurzimmer', label: 'mein-monteurzimmer.de', active: false, forbidden: true, url: 'https://mein-monteurzimmer.de/', note: NO('AGB, bod 7') },
+    { id: 'kleinanzeigen', label: 'kleinanzeigen.de', active: false, forbidden: true, url: 'https://www.kleinanzeigen.de/', note: NO('§ 5 Nutzungsbedingungen') },
   ];
 
   const byId = (id) => SOURCES.find(s => s.id === id) || null;
