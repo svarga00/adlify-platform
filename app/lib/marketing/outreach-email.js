@@ -173,14 +173,65 @@ ${why ? `${esc(why)}<br>` : ''}${foot.map(esc).join('<br>')}${unsubscribeUrl ? `
    * @param {Object} mb     schránka (signature, signature_card, email)
    * @param {Object} M      mail.js (sigHtml, cardText)
    * @param {string} sigText podpis, ktorý prišiel s textom (za „-- ")
+   * @param {Object} who    { phone (linka pre firmy), name (kto píše), lang } — firme dávame
+   *                        len linku pre firmy, nie číslo z vizitky; bez podpisu schránky
+   *                        sa e-mail podpíše menom a touto linkou (nikdy neostane prázdny)
    */
-  function signatureOf(mb = {}, M = null, sigText = '', assets = '') {
+  function signatureOf(mb = {}, M = null, sigText = '', assets = '', who = {}) {
+    const tr = (v) => String(v == null ? '' : v).trim();
+    const phone = tr(who && who.phone);
     const card = mb && mb.signature_card && mb.signature_card.enabled && mb.signature_card.name;
     if (card && M && M.sigHtml) {
-      const box = { ...mb, signature_card: { ...mb.signature_card, lang: 'de', cta: false } };
+      const box = { ...mb, signature_card: { ...mb.signature_card, lang: 'de', cta: false, phone: phone || mb.signature_card.phone } };
       return { html: M.sigHtml(box, assets), text: M.cardText(box).replace(/^(Mit freundlichen Grüßen|S pozdravom)\n+/, ''), greeting: true };
     }
-    return { html: '', text: String(sigText || mb.signature || '').trim(), greeting: false };
+    const own = String(sigText || mb.signature || '').trim();
+    if (own) return { html: '', text: own, greeting: false };
+    if (!phone && !(who && who.name)) return { html: '', text: '', greeting: false };
+    const en = who && who.lang === 'en';
+    const name = tr(who && who.name) || (en ? 'Your DANUBRA team' : 'Ihr DANUBRA Team');
+    return { html: '', text: [name, 'DANUBRA', phone, tr(mb && mb.email)].filter(Boolean).join('\n'), greeting: false };
+  }
+
+  /**
+   * Text, ktorý človek napísal do okna „Osloviť", späť z uloženého e-mailu
+   * (danubra_outreach.body_text = celý e-mail: nadpis, text, body, tlačidlo,
+   * pozdrav, pätička). Pre „Poslať znova".
+   */
+  function typedBody(sentText) {
+    const s = clean(sentText);
+    const cut = s.search(/\n—\n/);
+    const paras = (cut >= 0 ? s.slice(0, cut) : s).split(/\n{2,}/).map(x => x.trim()).filter(Boolean);
+    const isGreet = (x) => GREETING.test(x.split('\n')[0]);
+    const stop = (x) => /^- /.test(x) || /^(Anhang|Attachment): /.test(x) || /: https?:\/\/\S+/.test(x.split('\n')[0]) || isGreet(x);
+    // Nadpis je prvý odsek — krátky, bez bodky a bez oslovenia.
+    const first = paras[0] || '';
+    const start = paras.length > 1 && first.length < 90 && !/[.,:;!?]$/.test(first) ? 1 : 0;
+    const out = [];
+    for (let i = start; i < paras.length; i++) { if (stop(paras[i])) break; out.push(paras[i]); }
+    const greet = paras.find(isGreet);
+    return `${out.join('\n\n')}${greet ? `\n\n${greet.split('\n')[0]}` : ''}`.trim();
+  }
+
+  const RESEND = {
+    de: { prefix: 'Korrektur: ', note: 'bitte entschuldigen Sie die erneute E-Mail – in unserer ersten Nachricht waren die Kontaktdaten nicht korrekt. Hier noch einmal mit den richtigen Angaben.' },
+    en: { prefix: 'Correction: ', note: 'please excuse the repeated e-mail – the contact details in our first message were not correct. Here it is again with the right details.' },
+  };
+  /**
+   * Návrh opraveného prvého e-mailu: ten istý text s jednou vetou ospravedlnenia
+   * za oslovením a predmet s „Korrektur:". Človek si ho pred odoslaním upraví.
+   * @returns {{ subject, body }}
+   */
+  function resendDraft(prev = {}, lang = 'de') {
+    const r = RESEND[lang === 'en' ? 'en' : 'de'];
+    const subj = String(prev.subject || '').replace(/\s+/g, ' ').trim();
+    const paras = typedBody(prev.body_text).split(/\n{2,}/);
+    const up = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+    if (paras.length > 1 && /,$/.test(paras[0]) && paras[0].length < 80) {
+      paras.splice(1, 0, r.note);
+      if (paras[2]) paras[2] = up(paras[2]);
+    } else paras.unshift(up(r.note));
+    return { subject: subj.toLowerCase().startsWith(r.prefix.toLowerCase()) ? subj : `${r.prefix}${subj}`, body: paras.join('\n\n') };
   }
 
   /** Telo z okna „Osloviť" = text + „\n\n-- \n" + podpis schránky. Rozdelí ich. */
@@ -190,7 +241,7 @@ ${why ? `${esc(why)}<br>` : ''}${foot.map(esc).join('<br>')}${unsubscribeUrl ? `
     return at < 0 ? { text: s.trim(), signature: '' } : { text: s.slice(0, at).trim(), signature: s.slice(at + 5).trim() };
   }
 
-  const API = { build, split, splitSignature, signatureOf, button, GREETING };
+  const API = { build, split, splitSignature, signatureOf, typedBody, resendDraft, RESEND, button, GREETING };
   if (typeof window !== 'undefined') window.DanubraOutreachEmail = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();

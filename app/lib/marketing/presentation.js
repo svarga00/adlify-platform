@@ -46,7 +46,8 @@ function frame(p, doc, { title, kicker, page, total, legal }) {
   p.line(48, 70, w - 48, 70, { stroke: LINE, lw: 0.8 });
   p.para(title, 48, 88, 560, { size: 26, font: 'B', color: INK, lead: 1.12, cs: -0.4 });
   p.line(48, h - 40, w - 48, h - 40, { stroke: LINE, lw: 0.8 });
-  p.text(legal ? `DANUBRA · ${legal}` : 'DANUBRA', 48, h - 24, { size: 8, color: T3 });
+  // „DANUBRA · DANUBRA s. r. o." by bolo dvakrát to isté — značka sa pred názov s jej menom nedáva.
+  p.text(legal && !/^danubra\b/i.test(legal) ? `DANUBRA · ${legal}` : (legal || 'DANUBRA'), 48, h - 24, { size: 8, color: T3 });
   p.text(`Seite ${page} / ${total}`, w - 48, h - 24, { size: 8, color: T3, align: 'right' });
 }
 
@@ -63,6 +64,24 @@ const bullet = (p, x, y, c = OR) => p.rect(x, y - 5.5, 5, 5, { fill: c, r: 1 });
  *   date      dátum (mesiac v titule) }
  * @returns {{ buffer: Buffer, pages: number, fileName: string, size: number, title: string }}
  */
+/** Mesto zo sídla („Ulica 1/2 917 01 Trnava" → „Trnava"). */
+function cityOf(address) {
+  const m = clean(address).match(/\b\d{3}\s?\d{2}\s+(.+)$/);
+  return m ? m[1].replace(/[,;].*$/, '').trim() : '';
+}
+/**
+ * Veta o firme z Fakturačných údajov. Keď firma nesie meno značky
+ * (DANUBRA s. r. o.), nepíše sa „Marke der …".
+ */
+function whoWeAre(supplier = {}) {
+  const legal = clean(supplier.name);
+  const city = cityOf(supplier.address);
+  const seat = city ? ` mit Sitz in ${city}` : '';
+  if (!legal) return `DANUBRA ist ein slowakisches Unternehmen${seat}.`;
+  if (/^danubra\b/i.test(legal)) return `${legal} ist ein slowakisches Unternehmen${seat}.`;
+  return `DANUBRA ist eine Marke der ${legal}, eines slowakischen Unternehmens${seat}.`;
+}
+
 function build({ pitch, lead = {}, supplier = {}, contact = {}, date = new Date() } = {}) {
   const P = pitch || Pitch.pitch({ lead });
   const T = P.texts || Pitch.texts(null);
@@ -70,7 +89,8 @@ function build({ pitch, lead = {}, supplier = {}, contact = {}, date = new Date(
   const reg = P.region || { name: '', phrase: '' };
   const total = 4;
   // Právny názov firmy (autor PDF, päta strán, Impressum) je z Nastavení.
-  const legal = clean(supplier.name) || 'Partner und Service s. r. o.';
+  const legal = clean(supplier.name) || 'DANUBRA';
+  const about = String(T.about || '').replace(/\{wer\}/g, whoWeAre(supplier)).replace(/\s+/g, ' ').trim();
   const doc = new Doc({ size: A4_LANDSCAPE, lang: 'de-DE', info: {
     title: P.title, author: legal, date,
     subject: `${tr.team} aus der Slowakei${reg.name ? ` für ${reg.name}` : ''}`, keywords: ['DANUBRA', tr.label, reg.name].filter(Boolean).join(', '),
@@ -79,7 +99,8 @@ function build({ pitch, lead = {}, supplier = {}, contact = {}, date = new Date(
   const who = {
     name: clean(contact.name) || clean(T.contact_name) || '',
     role: clean(contact.role) || clean(T.contact_role) || '',
-    phone: clean(contact.phone) || clean(T.contact_phone) || clean(supplier.phone) || EU_PHONE,
+    // Firmám dávame len linku pre firmy (Nastavenia oslovovania), nie číslo z vizitky schránky.
+    phone: clean(T.contact_phone) || clean(supplier.phone) || EU_PHONE,
     email: clean(contact.email) || clean(T.contact_email) || clean(supplier.email) || EU_MAIL,
   };
   const d = new Date(date);
@@ -117,7 +138,7 @@ function build({ pitch, lead = {}, supplier = {}, contact = {}, date = new Date(
   {
     const p = doc.page();
     frame(p, doc, { title: T.whyH, kicker: 'Über uns', page: 2, total, legal });
-    let y = p.para(T.about, 48, 130, 360, { size: 11, color: T2, lead: 1.55 });
+    let y = p.para(about, 48, 130, 360, { size: 11, color: T2, lead: 1.55 });
     y = p.para(T.why, 48, y + 8, 360, { size: 11, color: T2, lead: 1.55 });
     // Zásady 2 × 2
     const bw = 174, bh = 92, gx = 12;
@@ -236,4 +257,4 @@ function build({ pitch, lead = {}, supplier = {}, contact = {}, date = new Date(
   return { buffer, pages: total, fileName: P.fileName || 'danubra.pdf', size: buffer.length, title: P.title };
 }
 
-module.exports = { build };
+module.exports = { build, whoWeAre, cityOf };

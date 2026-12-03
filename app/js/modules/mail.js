@@ -633,7 +633,7 @@
         if (!box) return;
         const mb = { email: d.email || 'info@danubra.eu', signature_card: this.cardOf(d) };
         box.innerHTML = mb.signature_card.enabled && mb.signature_card.name
-          ? `<div class="sig-frame">${MM().sigHtml(mb, `${location.origin}/web/public`)}</div>` : '';
+          ? `<div class="sig-frame">${MM().sigHtml(mb, `${location.origin}/web/public`, MM().addressLine(Danubra.supplier()))}</div>` : '';
       };
       f.addEventListener('input', nahlad); f.addEventListener('change', nahlad); nahlad();
     },

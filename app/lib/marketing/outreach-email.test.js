@@ -8,6 +8,7 @@ const O = require('./outreach.js');
 const M = require('../mail/mail.js');
 
 let passed = 0, failed = 0;
+function eq(a, e, msg) { ok(JSON.stringify(a) === JSON.stringify(e), msg, `dostal ${JSON.stringify(a)}\n    čakal ${JSON.stringify(e)}`); }
 function ok(c, msg, extra) {
   if (c) { passed++; console.log(`  ✓ ${msg}`); }
   else { failed++; console.log(`  ✗ ${msg}${extra ? `\n    ${extra}` : ''}`); }
@@ -71,6 +72,36 @@ console.log('\nPodpis zo Správ');
   ok(/Mit freundlichen Grüßen\n-- \nŠtefan Varga/.test(x.text), 'v texte pozdrav a podpis');
   const sp = E.splitSignature('Text\n\nMit freundlichen Grüßen\n\n-- \nŠtefan');
   ok(sp.text === 'Text\n\nMit freundlichen Grüßen' && sp.signature === 'Štefan', 'text a podpis z okna sa oddelia');
+}
+
+console.log('\nPodpis pre firmy');
+{
+  const card = { email: 'stefan@danubra.eu', signature: '', signature_card: { enabled: true, name: 'Štefan Varga', role: 'Projektkoordination', phone: '+421 910 523 858', lang: 'sk' } };
+  const s1 = E.signatureOf(card, M, '', 'https://hub.example/web/public', { phone: '+421 910 523 958' });
+  ok(s1.html.includes('+421 910 523 958') && !s1.html.includes('523 858') && !s1.text.includes('523 858'), 'vo vizitke je linka pre firmy, nie číslo z vizitky');
+  ok(!/Partner und Service|Nové Zámky|57553921/.test(s1.html), 'vizitka nemá natvrdo starú firmu');
+  const s2 = E.signatureOf({ email: 'info@danubra.eu', signature_card: {} }, M, '', '', { phone: '+421 910 523 958', name: 'Štefan Varga' });
+  eq(s2.text, 'Štefan Varga\nDANUBRA\n+421 910 523 958\ninfo@danubra.eu', 'schránka bez podpisu: meno, DANUBRA, linka pre firmy, e-mail');
+  const s3 = E.signatureOf({ email: 'info@danubra.eu' }, M, '', '', { phone: '+421 910 523 958', name: '' });
+  ok(s3.text.startsWith('Ihr DANUBRA Team\n'), 'bez mena človeka „Ihr DANUBRA Team"');
+  ok(E.signatureOf({ email: 'a@danubra.eu', signature: 'Vlastný podpis' }, M, '', '', { phone: '+421 910 523 958' }).text === 'Vlastný podpis', 'vlastný textový podpis schránky ostáva');
+  const x = E.build({ body, pitch, supplier: SUP, signature: s2, unsubscribeUrl: UNSUB });
+  ok(/Mit freundlichen Grüßen\n-- \nŠtefan Varga\nDANUBRA\n\+421 910 523 958/.test(x.text) && x.html.includes('Štefan Varga<br>DANUBRA<br>+421 910 523 958'), 'e-mail už nekončí prázdnym pozdravom');
+}
+
+console.log('\nPoslať znova');
+{
+  const typed = 'Sehr geehrte Frau Kohler,\n\nvielen Dank für Ihre Anfrage. Sie suchen zwei Monteure.\n\nPasst Ihnen ein Telefonat?\n\nMit freundlichen Grüßen';
+  const sent = E.build({ body: typed, pitch, supplier: SUP, signature: {}, unsubscribeUrl: UNSUB, attachment: { name: 'danubra-bau.pdf', pages: 4 } }).text;
+  eq(E.typedBody(sent), typed, 'z odoslaného e-mailu sa vráti text, ktorý človek napísal (bez nadpisu, bodov, tlačidla a pätičky)');
+  const follow = E.build({ body: typed, pitch, supplier: SUP, signature: {}, unsubscribeUrl: UNSUB, step: 2 }).text;
+  eq(E.typedBody(follow), typed, 'aj z pripomenutia (bez nadpisu)');
+  const d = E.resendDraft({ subject: 'Ihre Anfrage: 2 Treppenmonteure', body_text: sent }, 'de');
+  eq(d.subject, 'Korrektur: Ihre Anfrage: 2 Treppenmonteure', 'predmet s „Korrektur:"');
+  eq(E.resendDraft({ subject: d.subject, body_text: sent }, 'de').subject, d.subject, '„Korrektur:" sa nezdvojí');
+  const paras = d.body.split('\n\n');
+  ok(paras[0] === 'Sehr geehrte Frau Kohler,' && paras[1] === E.RESEND.de.note && paras[2].startsWith('Vielen Dank für Ihre Anfrage.'), 'ospravedlnenie je hneď za oslovením a ďalší odsek začína veľkým písmenom', d.body);
+  ok(paras[paras.length - 1] === 'Mit freundlichen Grüßen' && !/danubra-bau\.pdf|Hier abmelden|USt-IdNr/.test(d.body), 'pozdrav ostal, príloha a pätička sa neprenášajú');
 }
 
 console.log('\nSledovanie (compose, framed)');

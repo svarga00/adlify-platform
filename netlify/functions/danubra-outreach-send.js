@@ -1,12 +1,14 @@
 // ============================================================================
 // DANUBRA — osloviť jednu firmu e-mailom (a sledovať, čo sa s ním stalo)
 // ============================================================================
-//   POST { lead_id, mailbox_id, subject, body, step, lang, to, template_key, attach_presentation }
+//   POST { lead_id, mailbox_id, subject, body, step, lang, to, template_key, attach_presentation, resend }
 //     body  text z okna „Osloviť" (alebo HTML z editora — očistí sa)
 //     step  1 = prvý e-mail, 2+ = pripomenutie v tom istom vlákne (Re:,
 //           In-Reply-To na predchádzajúci e-mail)
 //     attach_presentation  priložiť prezentáciu PDF (remeslo a región firmy);
 //           bez hodnoty: k prvému e-mailu áno, k pripomenutiu nie (081)
+//     resend  true = prvý e-mail znova (oprava): ide v tom istom vlákne ako
+//           pôvodný, s novou prezentáciou; pripomenutie sa počíta od neho
 //
 // E-mail má dizajn DANUBRA (app/lib/marketing/outreach-email.js): nadpis
 // a tri body podľa remesla a regiónu firmy a hľadania, z ktorého prišla,
@@ -49,6 +51,16 @@ const H = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 const out = (code, body) => ({ statusCode: code, headers: H, body: JSON.stringify(body) });
 const lower = (s) => String(s || '').trim().toLowerCase();
 
+/** Meno toho, kto píše (člen appky, inak účet) — do podpisu a prezentácie. */
+async function senderName(user) {
+  let name = (user && user.user_metadata && user.user_metadata.full_name) || '';
+  try {
+    const { data } = await supabase.from('danubra_members').select('full_name').eq('user_id', user.id).limit(1);
+    if (data && data[0] && data[0].full_name) name = data[0].full_name;
+  } catch (e) { /* meno nie je podmienka odoslania */ }
+  return String(name || '').trim();
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return out(405, { error: 'Nepovolená metóda' });
   const g = await guard.check(event, { key: 'marketing' });
@@ -57,6 +69,7 @@ exports.handler = async (event) => {
   try { b = JSON.parse(event.body || '{}'); } catch { return out(400, { error: 'Neplatné telo požiadavky.' }); }
 
   const step = Math.max(1, Math.min(10, parseInt(b.step, 10) || 1));
+  const resend = b.resend === true && step === 1;
   const lang = b.lang === 'en' ? 'en' : 'de';
   const subject = String(b.subject || '').replace(/\s+/g, ' ').trim().slice(0, 300);
   const bodyIn = String(b.body || '');
@@ -70,6 +83,7 @@ exports.handler = async (event) => {
 
   const { data: lead } = await supabase.from('danubra_leads').select('*').eq('id', b.lead_id).is('archived_at', null).maybeSingle();
   if (!lead) return out(404, { error: 'Firma sa nenašla.' });
+  const sender = await senderName(g.user);
   const email = lower(b.to || lead.email);
 
   const [ctx, histQ, optQ, dnesQ] = await Promise.all([
@@ -89,10 +103,10 @@ exports.handler = async (event) => {
     return out(400, { error: `V e-maile musí byť Impressum. V Nastaveniach → Fakturačné údaje doplňte: ${chyba.join(', ')}.` });
   }
   const hist = histQ.data || [];
-  const check = O.canSend({ lead, email, optouts: optQ.data || [], sentToday: dnesQ.count || 0, cfg, step, history: hist });
+  const check = O.canSend({ lead, email, optouts: optQ.data || [], sentToday: dnesQ.count || 0, cfg, step, history: hist, resend });
   if (!check.ok) return out(409, { error: check.blocks[0].text, blocks: check.blocks });
 
-  const prev = step > 1 ? O.lastSent(hist) : null;
+  const prev = step > 1 || resend ? O.lastSent(hist) : null;
   const inReplyTo = prev && prev.message_id ? prev.message_id : null;
   const references = prev ? [prev.in_reply_to, prev.message_id].filter(Boolean).join(' ') || null : null;
   const token = O.newToken();
@@ -115,11 +129,11 @@ exports.handler = async (event) => {
   if (Pack.wantsAttachment(b.attach_presentation, step, ctx.marketing)) {
     try {
       pdf = Pack.presentation({ lead, search: ctx.search, marketing: ctx.marketing, supplier, pitch,
-        contact: Pack.contactOf(mb, { full_name: (g.user.user_metadata && g.user.user_metadata.full_name) || '' }) });
+        contact: Pack.contactOf(mb, { full_name: sender }, supplier) });
     } catch (e) { pdfError = String((e && e.message) || e).slice(0, 200); }
   }
   // Celý e-mail v dizajne DANUBRA: text z okna, nadpis a body podľa remesla, podpis schránky, Impressum a odhlásenie.
-  const mail = Pack.email({ lead, search: ctx.search, marketing: ctx.marketing, supplier, mb, body: bodyIn, subject, lang, step, pitch,
+  const mail = Pack.email({ lead, search: ctx.search, marketing: ctx.marketing, supplier, mb, body: bodyIn, subject, lang, step, pitch, sender,
     unsubscribeUrl: O.unsubscribeUrl(site, token), assets, attachment: pdf ? { name: pdf.fileName, pages: pdf.pages } : null });
   const c = O.compose({ html: mail.html, text: mail.text, supplier, lang, site, token, secret, cfg: { ...cfg, ...tracking }, framed: true });
 

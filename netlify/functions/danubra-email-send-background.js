@@ -17,6 +17,7 @@
 const { createClient } = require('@supabase/supabase-js');
 const nodemailer = require('nodemailer');
 const L = require('../../app/lib/marketing/leads.js');
+const O = require('../../app/lib/marketing/outreach.js');
 
 const supabase = createClient(
   process.env.SUPABASE_URL || 'https://eidkljfaeqvvegiponwl.supabase.co',
@@ -65,10 +66,11 @@ exports.handler = async (event) => {
   const [{ data: sends }, { data: optout }, { data: cfg }] = await Promise.all([
     supabase.from('danubra_campaign_sends').select('*').eq('campaign_id', id).eq('status', 'queued').limit(limit),
     supabase.from('danubra_email_optout').select('email').limit(20000),
-    supabase.from('danubra_settings').select('supplier').limit(1),
+    supabase.from('danubra_settings').select('supplier,marketing').limit(1),
   ]);
   const von = new Set((optout || []).map(o => String(o.email).toLowerCase()));
-  const supplier = (cfg && cfg[0] && cfg[0].supplier) || {};
+  // Firmám ide len linka pre firmy, nie číslo z Fakturačných údajov.
+  const supplier = O.firmSupplier(cfg && cfg[0] && cfg[0].supplier, cfg && cfg[0] && cfg[0].marketing);
   const site = process.env.URL || 'https://adlify-app.netlify.app';
 
   const leadIds = (sends || []).map(s => s.lead_id).filter(Boolean);

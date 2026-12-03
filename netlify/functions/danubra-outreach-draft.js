@@ -210,6 +210,8 @@ exports.handler = async (event) => {
       : { data: [] },
   ]);
   const row0 = (cfgQ.data && cfgQ.data[0]) || {};
+  // Firmám ide len linka pre firmy — aj v {telefon} a v návrhu od AI.
+  row0.supplier = O.firmSupplier(row0.supplier, row0.marketing);
   const cfg = O.settings(row0.marketing);
   let search = null, pitch = null;
   try { const ctx = await Pack.context(supabase, lead); search = ctx.search; pitch = Pack.pitchFor({ lead, search, marketing: row0.marketing, lang }); } catch (e) { pitch = null; }

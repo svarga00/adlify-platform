@@ -137,7 +137,8 @@
    * Nastavenia (marketing.presentation) môžu ktorýkoľvek prepísať.
    */
   const TEXT = {
-    about: 'DANUBRA ist eine Marke der Partner und Service s. r. o., eines slowakischen Unternehmens mit Sitz in Nové Zámky. Wir vermitteln erfahrene Handwerker und eingespielte Teams an Bau- und Industrieunternehmen in Deutschland und Österreich, mit vollständigen Unterlagen und einem festen Ansprechpartner.',
+    // {wer} = veta o firme podľa Fakturačných údajov (presentation.js → whoWeAre) — názov a sídlo sa menia.
+    about: '{wer} Wir vermitteln erfahrene Handwerker und eingespielte Teams an Bau- und Industrieunternehmen in Deutschland und Österreich, mit vollständigen Unterlagen und einem festen Ansprechpartner.',
     whyH: 'Wir kennen jeden Handwerker persönlich.',
     why: 'Jede Fachkraft haben wir vorher persönlich geprüft: Qualifikation, Erfahrung und Zuverlässigkeit.',
     values: [['Geprüfte Qualität', 'Nur Fachkräfte mit nachgewiesener Erfahrung und gültigen Zertifikaten.'],

@@ -134,6 +134,9 @@ const call = async (fn, body, jwt = 'admin') => {
     ok(/danubra-track\?t=[a-f0-9]{32}&amp;k=c&amp;u=https%3A%2F%2Fdanubra.eu%2Freferenzen&amp;s=[a-f0-9]{32}/.test(p.html), 'odkaz ide cez podpísané presmerovanie');
     ok(p.html.includes(`danubra-unsubscribe?t=${o.token}`) && p.text.includes(`danubra-unsubscribe?t=${o.token}`), 'odhlásenie v HTML aj v texte');
     ok(/USt-IdNr\.: SK2122334455/.test(p.text) && /Podzámska/.test(p.text), 'pätička s Impressum (názov, adresa, IČ DPH)');
+    ok(!p.text.includes('+421 900 000 000') && !String(p.html).includes('+421 900 000 000') && p.text.includes('+421 910 523 958'),
+      'firme ide len linka pre firmy — telefón z Fakturačných údajov v e-maile nie je');
+    ok(/Mit freundlichen Grüßen\n-- \nIhr DANUBRA Team\nDANUBRA\n\+421 910 523 958\ninfo@danubra\.eu/.test(p.text), 'schránka bez podpisu: e-mail je podpísaný (meno, linka pre firmy, e-mail)', p.text.slice(-600));
     const hlav = String(smtp.sent[0].raw).split('\r\n\r\n')[0].replace(/\r\n[ \t]+/g, ' ');
     const lu = (hlav.match(/^List-Unsubscribe: (.*)$/m) || [])[1] || '';
     ok(lu.includes(`danubra-unsubscribe?t=${o.token}`) && /^List-Unsubscribe-Post: List-Unsubscribe=One-Click$/m.test(hlav),
@@ -150,6 +153,27 @@ const call = async (fn, body, jwt = 'admin') => {
     ok(sb.db.danubra_leads[0].status === 'contacted' && sb.db.danubra_leads[0].last_contact_at, 'firma je Oslovená, s dátumom kontaktu');
     const r2 = await call(send, BODY);
     ok(r2.code === 409 && /Pripomenúť sa/.test(r2.error), 'prvý e-mail tej istej firme druhýkrát nie', r2.error);
+  }
+
+  console.log('\nPoslať prvý e-mail znova (oprava)');
+  {
+    const prev = { ...first, id: 'o-prev', next_followup_at: '2020-01-01T00:00:00Z' };
+    const sb = reset(base({ danubra_leads: [{ id: 'l1', name: 'Müller Bau GmbH', email: 'info@mueller-bau.de', status: 'contacted' }],
+      danubra_members: [{ user_id: 'u-admin', role: 'admin', active: true, full_name: 'Štefan Varga' }],
+      danubra_outreach: [prev], danubra_tasks: [{ id: 't1', source_key: 'outreach:o-prev:1', status: 'open' }] }));
+    ok((await call(send, BODY)).code === 409, 'bez „znova" prvý e-mail druhýkrát neodíde');
+    const r = await call(send, { ...BODY, resend: true, subject: `Korrektur: ${BODY.subject}` });
+    ok(r.code === 200 && r.attachment, 'znova odišiel, s prezentáciou', JSON.stringify(r));
+    const p = await simpleParser(smtp.sent[0].raw);
+    ok(p.inReplyTo === prev.message_id && /^Korrektur: /.test(p.subject), 'v tom istom vlákne ako pôvodný e-mail', `${p.inReplyTo} ${p.subject}`);
+    ok(/-- \nŠtefan Varga\nDANUBRA\n\+421 910 523 958/.test(p.text), 'podpísaný menom člena, ktorý ho poslal');
+    const nove = sb.db.danubra_outreach.find(x => x.id !== 'o-prev');
+    ok(nove.step === 1 && nove.status === 'sent' && nove.in_reply_to === prev.message_id && nove.next_followup_at, 'zapísaný ako prvý e-mail, pripomenutie sa počíta od neho');
+    ok(sb.db.danubra_outreach.find(x => x.id === 'o-prev').next_followup_at === null && sb.db.danubra_tasks[0].status === 'done', 'starý termín pripomenutia aj úloha k nemu končia');
+    ok((await call(send, { ...BODY, resend: true, step: 2, subject: 'Re: x' })).code === 200, '„znova" pri pripomenutí nič nemení (je to bežné pripomenutie)');
+    reset(base());
+    const r0 = await call(send, { ...BODY, resend: true });
+    ok(r0.code === 409 && /neodišiel prvý e-mail/.test(r0.error), 'znova sa nedá poslať firme, ktorej ešte nič neodišlo', r0.error);
   }
 
   console.log('\nPripomenutie v tom istom vlákne');

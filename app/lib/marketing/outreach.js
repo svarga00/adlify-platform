@@ -86,6 +86,25 @@
     };
   }
 
+  // ── Kontakt pre firmy ─────────────────────────────────────────────────────
+  // Firmám dávame jediné telefónne číslo — linku pre firmy. Číslo z Fakturačných
+  // údajov (linka pre remeselníkov) do e-mailu ani do prezentácie nepatrí.
+  // Zmeniť sa dá v Marketing → Oslovovanie → Nastavenia (marketing.presentation.
+  // contact_phone); prázdne = FIRM_PHONE.
+  const FIRM_PHONE = '+421 910 523 958';
+  function firmPhone(marketing) {
+    const o = marketing && typeof marketing === 'object' && marketing.presentation && typeof marketing.presentation === 'object' ? marketing.presentation : {};
+    return clean(o.contact_phone) || FIRM_PHONE;
+  }
+  /** Údaje dodávateľa tak, ako idú firmám: telefón je vždy linka pre firmy. */
+  function firmSupplier(supplier, marketing) {
+    return { ...(supplier && typeof supplier === 'object' ? supplier : {}), phone: firmPhone(marketing) };
+  }
+  /** Schránka so starou adresou (punds.sk / punds.eu) — firma by ju videla ako odosielateľa. */
+  const legacyBox = (email) => /@([a-z0-9-]+\.)*punds\.(sk|eu)$/i.test(clean(email));
+  /** Vyzerá to ako meno človeka („Štefan Varga"), nie ako prihlasovacie meno („s.varga")? */
+  const personName = (v) => (/^\p{L}[\p{L}.'-]*(\s+\p{L}[\p{L}.'-]*)+$/u.test(clean(v)) ? clean(v) : '');
+
   // ── Šablóna ───────────────────────────────────────────────────────────────
   // {remeslo}, {remeslo_kratke}, {team} a {mesto} sú vždy v jazyku e-mailu
   // (pitch.js): `lead.trade` je slovenský voľný text z hľadania („maliarstvo,
@@ -612,7 +631,7 @@
    * vedel, čo chýba — nielen šedé tlačidlo.
    * @returns {{ ok: boolean, blocks: Array<{code,text}>, warns: Array<{code,text}> }}
    */
-  function canSend({ lead = {}, email, optouts = [], sentToday: dnes = 0, cfg = DEFAULTS, step = 1, history = [] } = {}) {
+  function canSend({ lead = {}, email, optouts = [], sentToday: dnes = 0, cfg = DEFAULTS, step = 1, history = [], resend = false } = {}) {
     const blocks = [], warns = [];
     const e = lower(email != null ? email : lead.email);
     const von = optouts instanceof Set ? optouts : new Set((optouts || []).map(o => lower(o && o.email != null ? o.email : o)));
@@ -631,7 +650,9 @@
       warns.push({ code: 'mx', text: 'Doména e-mailu nemá poštový server (MX) — e-mail sa pravdepodobne nedoručí. Overte adresu na webe firmy.' });
     }
     if (dnes >= limit) blocks.push({ code: 'limit', text: `Dnes už odišlo ${dnes} z ${limit} e-mailov (denný limit). Ďalšie pošlite zajtra.` });
-    if (Number(step) <= 1 && sent.length) blocks.push({ code: 'dup', text: 'Firme už prvý e-mail odišiel. Použite „Pripomenúť sa".' });
+    // „Poslať znova" (oprava prvého e-mailu) smie prvý e-mail zopakovať — všetko ostatné platí ďalej.
+    if (Number(step) <= 1 && sent.length && !resend) blocks.push({ code: 'dup', text: 'Firme už prvý e-mail odišiel. Použite „Pripomenúť sa" alebo „Poslať znova".' });
+    if (resend && !sent.length) blocks.push({ code: 'no_prev', text: 'Firme ešte neodišiel prvý e-mail.' });
     if (Number(step) > 1 && !last) blocks.push({ code: 'no_prev', text: 'Firme ešte neodišiel prvý e-mail.' });
     if (Number(step) > max) blocks.push({ code: 'max', text: `Firme už odišlo ${max} e-mailov bez odpovede. Ďalší by bol nátlak — skúste radšej telefón.` });
     if (sent.some(r => r.replied_at)) blocks.push({ code: 'replied', text: 'Firma už odpísala — odpovedzte jej v Správach.' });
@@ -741,6 +762,7 @@
 
   const API = {
     DEFAULTS, STOP, VARS, OPTIONAL, PRILOHA, TEMPLATES, STATES, TRACK,
+    FIRM_PHONE, firmPhone, firmSupplier, legacyBox, personName,
     emailOk, settings, vars, fillTemplate, missingVars, pickTemplate, replySubject,
     impressumMissing, FOOT, footerLines, footerText, footerHtml,
     secretOf, sign, verify, ipHash, newToken, tokenOk, siteUrl, pixelUrl, clickUrl, unsubscribeUrl, safeTarget,
