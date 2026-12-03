@@ -18,8 +18,7 @@ const T = {
     secs: [
       ['Verantwortlicher', [
         'Verantwortlich für die Datenverarbeitung auf dieser Website im Sinne der Datenschutz-Grundverordnung (DSGVO) ist:',
-        '<b>Partner und Service s. r. o.</b><br>Podzámska 9468/4A, 940 71 Nové Zámky, Slowakische Republik<br>IČO: 57553921 · USt-IdNr.: SK2122816839<br>E-Mail: {MAIL} · Telefon: {PHONE}',
-        'DANUBRA ist eine Marke der Partner und Service s. r. o.',
+        '<b>DANUBRA s. r. o.</b><br>Ulica Jozefa Adamca 9983/24, 917 01 Trnava, Slowakische Republik<br>IČO: 57839875 · USt-IdNr.: SK2123321761<br>E-Mail: {MAIL} · Telefon: {PHONE}',
         'Bei Fragen zum Datenschutz erreichen Sie uns unter den oben genannten Kontaktdaten.']],
       ['Überblick', [
         'Wir verarbeiten personenbezogene Daten nur, soweit dies für den Betrieb dieser Website und die Bearbeitung Ihrer Anfragen erforderlich ist. Wir setzen keine Analyse- oder Werbe-Tools ein, verwenden keine Tracking-Cookies und verkaufen keine Daten.']],
@@ -56,8 +55,7 @@ const T = {
     secs: [
       ['Controller', [
         'The controller responsible for data processing on this website within the meaning of the General Data Protection Regulation (GDPR) is:',
-        '<b>Partner und Service s. r. o.</b><br>Podzámska 9468/4A, 940 71 Nové Zámky, Slovak Republic<br>Company ID (IČO): 57553921 · VAT ID: SK2122816839<br>Email: {MAIL} · Phone: {PHONE}',
-        'DANUBRA is a brand of Partner und Service s. r. o.',
+        '<b>DANUBRA s. r. o.</b><br>Ulica Jozefa Adamca 9983/24, 917 01 Trnava, Slovak Republic<br>Company ID (IČO): 57839875 · VAT ID: SK2123321761<br>Email: {MAIL} · Phone: {PHONE}',
         'If you have any questions about data protection, please contact us using the details above.']],
       ['Overview', [
         'We process personal data only to the extent necessary to operate this website and handle your enquiries. We do not use analytics or advertising tools, do not use tracking cookies and do not sell any data.']],

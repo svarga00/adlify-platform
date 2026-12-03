@@ -10,7 +10,7 @@ const { esc, each } = require('../../shared/h');
 const { mark } = require('../../shared/brand');
 const { icon } = require('../../shared/icons');
 const { IMG } = require('../../shared/jobs');
-const { PHONE, PHONE2, MAIL, tel } = require('../common');
+const { PHONE, MAIL, tel } = require('../common');
 const { ghost, mapBox, euUrl, COMPANY } = require('./contact');
 
 const DRY = 'https://punds.eu/wp-content/uploads/2026/06/magnific_professional-photograph-o_CHcaWF8EEy-960x680.jpeg';
@@ -25,10 +25,10 @@ const TEAM_DEMO = [
 
 const T = {
   sk: {
-    title: 'O nás – Partner und Service s. r. o. | DANUBRA', desc: 'Sme slovenská firma z Nových Zámkov. Remeselníkom pomáhame nájsť férovú prácu v Nemecku a Rakúsku – s ubytovaním, papiermi aj fakturáciou.',
+    title: 'O nás | DANUBRA', desc: 'Sme slovenská firma z Trnavy. Remeselníkom pomáhame nájsť férovú prácu v Nemecku a Rakúsku – s ubytovaním, papiermi aj fakturáciou.',
     home: 'Domov', crumb: 'O nás',
     h1: 'Spájame dobrých remeselníkov s dobrými', h1b: 'stavbami.',
-    lead: 'Sme slovenská firma z Nových Zámkov. Remeselníkom zo Slovenska, Česka a Maďarska pomáhame nájsť férovú prácu v Nemecku a Rakúsku a nemeckým firmám hľadáme spoľahlivých ľudí. Ubytovanie, papiere aj fakturáciu riešime my, Vy sa môžete venovať svojej práci.',
+    lead: 'Sme slovenská firma z Trnavy. Remeselníkom zo Slovenska, Česka a Maďarska pomáhame nájsť férovú prácu v Nemecku a Rakúsku a nemeckým firmám hľadáme spoľahlivých ľudí. Ubytovanie, papiere aj fakturáciu riešime my, Vy sa môžete venovať svojej práci.',
     ctaJobs: 'Pozrieť ponuky', ctaCon: 'Kontaktovať nás', badgeP: 'komunikujeme vo Vašom jazyku', imgAlt: ['Remeselník pri montáži na stavbe', 'Zvárač pri práci'],
     whoK: 'Kto sme', whoH: 'Partner, nie agentúra.',
     who: ['Remeselníkov nevnímame ako položku v tabuľke. Každého poznáme osobne, vieme, čo vie a kde sa mu bude dariť. Firmám v Nemecku posielame len ľudí, za ktorých sa vieme zaručiť.', 'Pomôžeme so všetkým okolo práce: živnosť, A1, Freistellung, nemecké daňové číslo, ubytovanie aj pravidelná fakturácia. Na stavbe tak riešite len stavbu.'],
@@ -41,10 +41,10 @@ const T = {
     coK: 'Firemné údaje', seat: 'Sídlo', ico: 'IČO', phone: 'Telefón', mail: 'E-mail', open: 'Otvorené', hours: 'Po–Pia 8:00–16:00', openMap: 'Otvoriť v mapách',
   },
   cz: {
-    title: 'O nás – Partner und Service s. r. o. | DANUBRA', desc: 'Jsme slovenská firma z Nových Zámků. Řemeslníkům pomáháme najít férovou práci v Německu a Rakousku – s ubytováním, papíry i fakturací.',
+    title: 'O nás | DANUBRA', desc: 'Jsme slovenská firma z Trnavy. Řemeslníkům pomáháme najít férovou práci v Německu a Rakousku – s ubytováním, papíry i fakturací.',
     home: 'Domů', crumb: 'O nás',
     h1: 'Spojujeme dobré řemeslníky s dobrými', h1b: 'stavbami.',
-    lead: 'Jsme slovenská firma z Nových Zámků. Řemeslníkům ze Slovenska, Česka a Maďarska pomáháme najít férovou práci v Německu a Rakousku a německým firmám hledáme spolehlivé lidi. Ubytování, papíry i fakturaci řešíme my, Vy se můžete věnovat své práci.',
+    lead: 'Jsme slovenská firma z Trnavy. Řemeslníkům ze Slovenska, Česka a Maďarska pomáháme najít férovou práci v Německu a Rakousku a německým firmám hledáme spolehlivé lidi. Ubytování, papíry i fakturaci řešíme my, Vy se můžete věnovat své práci.',
     ctaJobs: 'Zobrazit nabídky', ctaCon: 'Kontaktovat nás', badgeP: 'komunikujeme ve Vašem jazyce', imgAlt: ['Řemeslník při montáži na stavbě', 'Svářeč při práci'],
     whoK: 'Kdo jsme', whoH: 'Partner, ne agentura.',
     who: ['Řemeslníky nevnímáme jako položku v tabulce. Každého známe osobně, víme, co umí a kde se mu bude dařit. Firmám v Německu posíláme jen lidi, za které se můžeme zaručit.', 'Pomůžeme se vším kolem práce: živnost, A1, Freistellung, německé daňové číslo, ubytování i pravidelná fakturace. Na stavbě tak řešíte jen stavbu.'],
@@ -57,10 +57,10 @@ const T = {
     coK: 'Firemní údaje', seat: 'Sídlo', ico: 'IČO', phone: 'Telefon', mail: 'E-mail', open: 'Otevřeno', hours: 'Po–Pá 8:00–16:00', openMap: 'Otevřít v mapách',
   },
   hu: {
-    title: 'Rólunk – Partner und Service s. r. o. | DANUBRA', desc: 'Érsekújvári (Nové Zámky) szlovák cég vagyunk. Szakembereknek segítünk tisztességes munkát találni Németországban és Ausztriában – szállással, iratokkal és számlázással.',
+    title: 'Rólunk | DANUBRA', desc: 'Nagyszombati (Trnava) szlovák cég vagyunk. Szakembereknek segítünk tisztességes munkát találni Németországban és Ausztriában – szállással, iratokkal és számlázással.',
     home: 'Kezdőlap', crumb: 'Rólunk',
     h1: 'Jó szakembereket kötünk össze jó', h1b: 'építkezésekkel.',
-    lead: 'Érsekújvári (Nové Zámky) szlovák cég vagyunk. Szlovákiai, csehországi és magyarországi szakembereknek segítünk tisztességes munkát találni Németországban és Ausztriában, a német cégeknek pedig megbízható embereket keresünk. A szállást, a papírokat és a számlázást mi intézzük, Ön a munkájára koncentrálhat.',
+    lead: 'Nagyszombati (Trnava) szlovák cég vagyunk. Szlovákiai, csehországi és magyarországi szakembereknek segítünk tisztességes munkát találni Németországban és Ausztriában, a német cégeknek pedig megbízható embereket keresünk. A szállást, a papírokat és a számlázást mi intézzük, Ön a munkájára koncentrálhat.',
     ctaJobs: 'Állások megtekintése', ctaCon: 'Kapcsolatfelvétel', badgeP: 'az Ön nyelvén beszélünk', imgAlt: ['Szakember szerelés közben az építkezésen', 'Hegesztő munka közben'],
     whoK: 'Kik vagyunk', whoH: 'Partner, nem ügynökség.',
     who: ['A szakembereket nem egy táblázat sorainak tekintjük. Mindenkit személyesen ismerünk, tudjuk, mihez ért és hol fog jól boldogulni. A német cégekhez csak olyan embereket küldünk, akikért kezességet tudunk vállalni.', 'Segítünk mindenben, ami a munkával jár: vállalkozás, A1, Freistellung, német adószám, szállás és rendszeres számlázás. Így az építkezésen csak az építkezéssel kell foglalkoznia.'],
@@ -73,10 +73,10 @@ const T = {
     coK: 'Cégadatok', seat: 'Székhely', ico: 'Cégazonosító (IČO)', phone: 'Telefon', mail: 'E-mail', open: 'Nyitvatartás', hours: 'H–P 8:00–16:00', openMap: 'Megnyitás térképen',
   },
   de: {
-    title: 'Über uns – Partner und Service s. r. o. | DANUBRA', desc: 'Wir sind ein slowakisches Unternehmen aus Nové Zámky. Wir helfen Handwerkern, faire Arbeit in Deutschland und Österreich zu finden – mit Unterkunft, Papieren und Abrechnung.',
+    title: 'Über uns | DANUBRA', desc: 'Wir sind ein slowakisches Unternehmen aus Trnava. Wir helfen Handwerkern, faire Arbeit in Deutschland und Österreich zu finden – mit Unterkunft, Papieren und Abrechnung.',
     home: 'Start', crumb: 'Über uns',
     h1: 'Wir bringen gute Handwerker und gute', h1b: 'Baustellen zusammen.',
-    lead: 'Wir sind ein slowakisches Unternehmen aus Nové Zámky. Wir helfen Handwerkern aus der Slowakei, Tschechien und Ungarn, faire Arbeit in Deutschland und Österreich zu finden, und suchen für deutsche Firmen zuverlässige Leute. Unterkunft, Papiere und Abrechnung übernehmen wir – Sie können sich auf Ihre Arbeit konzentrieren.',
+    lead: 'Wir sind ein slowakisches Unternehmen aus Trnava. Wir helfen Handwerkern aus der Slowakei, Tschechien und Ungarn, faire Arbeit in Deutschland und Österreich zu finden, und suchen für deutsche Firmen zuverlässige Leute. Unterkunft, Papiere und Abrechnung übernehmen wir – Sie können sich auf Ihre Arbeit konzentrieren.',
     ctaJobs: 'Jobs ansehen', ctaCon: 'Kontakt aufnehmen', badgeP: 'wir sprechen Ihre Sprache', imgAlt: ['Handwerker bei der Montage auf der Baustelle', 'Schweißer bei der Arbeit'],
     whoK: 'Wer wir sind', whoH: 'Partner, keine Agentur.',
     who: ['Handwerker sind für uns keine Zeile in einer Tabelle. Wir kennen jeden persönlich und wissen, was er kann und wo er gut aufgehoben ist. Zu Firmen in Deutschland schicken wir nur Leute, für die wir uns verbürgen können.', 'Wir helfen bei allem rund um die Arbeit: Gewerbe, A1, Freistellung, deutsche Steuernummer, Unterkunft und regelmäßige Abrechnung. So kümmern Sie sich auf der Baustelle nur um die Baustelle.'],
@@ -89,10 +89,10 @@ const T = {
     coK: 'Firmendaten', seat: 'Sitz', ico: 'IČO (Firmennummer)', phone: 'Telefon', mail: 'E-Mail', open: 'Geöffnet', hours: 'Mo–Fr 8:00–16:00', openMap: 'In Karten öffnen',
   },
   en: {
-    title: 'About us – Partner und Service s. r. o. | DANUBRA', desc: 'We are a Slovak company based in Nové Zámky. We help tradespeople find fair work in Germany and Austria – with housing, paperwork and invoicing taken care of.',
+    title: 'About us | DANUBRA', desc: 'We are a Slovak company based in Trnava. We help tradespeople find fair work in Germany and Austria – with housing, paperwork and invoicing taken care of.',
     home: 'Home', crumb: 'About us',
     h1: 'We connect good tradespeople with good', h1b: 'construction sites.',
-    lead: 'We are a Slovak company based in Nové Zámky. We help tradespeople from Slovakia, Czechia and Hungary find fair work in Germany and Austria, and we find reliable people for German companies. We take care of housing, paperwork and invoicing, so you can focus on your work.',
+    lead: 'We are a Slovak company based in Trnava. We help tradespeople from Slovakia, Czechia and Hungary find fair work in Germany and Austria, and we find reliable people for German companies. We take care of housing, paperwork and invoicing, so you can focus on your work.',
     ctaJobs: 'See jobs', ctaCon: 'Contact us', badgeP: 'we speak your language', imgAlt: ['Tradesperson fitting on a construction site', 'Welder at work'],
     whoK: 'Who we are', whoH: 'A partner, not an agency.',
     who: ['To us, tradespeople aren’t a line in a spreadsheet. We know everyone personally – what they can do and where they’ll do well. We only send people to German companies we can vouch for.', 'We help with everything around the job: self-employment, A1, Freistellung, a German tax number, housing and regular invoicing. On site, you only deal with the site.'],
@@ -105,10 +105,10 @@ const T = {
     coK: 'Company details', seat: 'Registered office', ico: 'Company ID (IČO)', phone: 'Phone', mail: 'Email', open: 'Open', hours: 'Mon–Fri 8:00–16:00', openMap: 'Open in Maps',
   },
   ro: {
-    title: 'Despre noi – Partner und Service s. r. o. | DANUBRA', desc: 'Suntem o firmă slovacă din Nové Zámky. Ajutăm meseriașii să găsească muncă în condiții corecte în Germania și Austria – cu cazare, acte și facturare.',
+    title: 'Despre noi | DANUBRA', desc: 'Suntem o firmă slovacă din Trnava. Ajutăm meseriașii să găsească muncă în condiții corecte în Germania și Austria – cu cazare, acte și facturare.',
     home: 'Acasă', crumb: 'Despre noi',
     h1: 'Aducem împreună meseriași buni și', h1b: 'șantiere bune.',
-    lead: 'Suntem o firmă slovacă din Nové Zámky. Ajutăm meseriașii din Slovacia, Cehia, Ungaria, România, Polonia și Bulgaria să găsească muncă în condiții corecte în Germania și Austria, iar firmelor germane le găsim oameni de încredere. De cazare, acte și facturare ne ocupăm noi, Dvs. vă puteți dedica muncii.',
+    lead: 'Suntem o firmă slovacă din Trnava. Ajutăm meseriașii din Slovacia, Cehia, Ungaria, România, Polonia și Bulgaria să găsească muncă în condiții corecte în Germania și Austria, iar firmelor germane le găsim oameni de încredere. De cazare, acte și facturare ne ocupăm noi, Dvs. vă puteți dedica muncii.',
     ctaJobs: 'Vezi ofertele', ctaCon: 'Contactați-ne', badgeP: 'comunicăm în germană și engleză', imgAlt: ['Meseriaș la montaj pe șantier', 'Sudor la lucru'],
     whoK: 'Cine suntem', whoH: 'Partener, nu agenție.',
     who: ['Pentru noi, meseriașii nu sunt un rând într-un tabel. Îi cunoaștem pe fiecare personal, știm ce pot și unde se vor descurca bine. Firmelor din Germania le trimitem doar oameni pentru care putem garanta.', 'Vă ajutăm cu tot ce ține de muncă: activitate independentă, A1, Freistellung, cod fiscal german, cazare și facturare regulată. Pe șantier vă ocupați doar de șantier.'],
@@ -121,10 +121,10 @@ const T = {
     coK: 'Date firmă', seat: 'Sediu', ico: 'Nr. înreg. (IČO)', phone: 'Telefon', mail: 'E-mail', open: 'Program', hours: 'Lu–Vi 8:00–16:00', openMap: 'Deschide în Maps',
   },
   pl: {
-    title: 'O nas – Partner und Service s. r. o. | DANUBRA', desc: 'Jesteśmy słowacką firmą z Nových Zámków. Pomagamy fachowcom znaleźć uczciwą pracę w Niemczech i Austrii – z zakwaterowaniem, formalnościami i fakturowaniem.',
+    title: 'O nas | DANUBRA', desc: 'Jesteśmy słowacką firmą z Trnawy. Pomagamy fachowcom znaleźć uczciwą pracę w Niemczech i Austrii – z zakwaterowaniem, formalnościami i fakturowaniem.',
     home: 'Start', crumb: 'O nas',
     h1: 'Łączymy dobrych fachowców z dobrymi', h1b: 'budowami.',
-    lead: 'Jesteśmy słowacką firmą z Nových Zámków. Fachowcom ze Słowacji, Czech, Węgier, Rumunii, Polski i Bułgarii pomagamy znaleźć uczciwą pracę w Niemczech i Austrii, a niemieckim firmom szukamy solidnych ludzi. Zakwaterowanie, formalności i fakturowanie załatwiamy my – Państwo mogą zająć się swoją pracą.',
+    lead: 'Jesteśmy słowacką firmą z Trnawy. Fachowcom ze Słowacji, Czech, Węgier, Rumunii, Polski i Bułgarii pomagamy znaleźć uczciwą pracę w Niemczech i Austrii, a niemieckim firmom szukamy solidnych ludzi. Zakwaterowanie, formalności i fakturowanie załatwiamy my – Państwo mogą zająć się swoją pracą.',
     ctaJobs: 'Zobacz oferty', ctaCon: 'Kontakt z nami', badgeP: 'porozumiewamy się po niemiecku i angielsku', imgAlt: ['Fachowiec podczas montażu na budowie', 'Spawacz podczas pracy'],
     whoK: 'Kim jesteśmy', whoH: 'Partner, nie agencja.',
     who: ['Fachowcy nie są dla nas wierszem w tabeli. Każdego znamy osobiście, wiemy, co potrafi i gdzie będzie mu dobrze. Do firm w Niemczech wysyłamy tylko ludzi, za których możemy ręczyć.', 'Pomagamy ze wszystkim wokół pracy: działalność, A1, Freistellung, niemiecki numer podatkowy, zakwaterowanie i regularne fakturowanie. Na budowie zajmują się Państwo tylko budową.'],
@@ -137,10 +137,10 @@ const T = {
     coK: 'Dane firmy', seat: 'Siedziba', ico: 'Nr rej. (IČO)', phone: 'Telefon', mail: 'E-mail', open: 'Otwarte', hours: 'Pn–Pt 8:00–16:00', openMap: 'Otwórz w mapach',
   },
   bg: {
-    title: 'За нас – Partner und Service s. r. o. | DANUBRA', desc: 'Ние сме словашка фирма от Нове Замки. Помагаме на строителни специалисти да намерят честна работа в Германия и Австрия – с квартира, документи и фактуриране.',
+    title: 'За нас | DANUBRA', desc: 'Ние сме словашка фирма от Търнава. Помагаме на строителни специалисти да намерят честна работа в Германия и Австрия – с квартира, документи и фактуриране.',
     home: 'Начало', crumb: 'За нас',
     h1: 'Свързваме добри майстори с добри', h1b: 'строежи.',
-    lead: 'Ние сме словашка фирма от Нове Замки. Помагаме на специалисти от Словакия, Чехия, Унгария, Румъния, Полша и България да намерят честна работа в Германия и Австрия, а за немските фирми търсим надеждни хора. За квартирата, документите и фактурирането се грижим ние – Вие можете да се посветите на работата си.',
+    lead: 'Ние сме словашка фирма от Търнава. Помагаме на специалисти от Словакия, Чехия, Унгария, Румъния, Полша и България да намерят честна работа в Германия и Австрия, а за немските фирми търсим надеждни хора. За квартирата, документите и фактурирането се грижим ние – Вие можете да се посветите на работата си.',
     ctaJobs: 'Вижте обявите', ctaCon: 'Свържете се с нас', badgeP: 'общуваме на немски и английски', imgAlt: ['Майстор при монтаж на строеж', 'Заварчик по време на работа'],
     whoK: 'Кои сме ние', whoH: 'Партньор, не агенция.',
     who: ['За нас майсторите не са ред в таблица. Познаваме всеки лично, знаем какво умее и къде ще се справи добре. На фирмите в Германия изпращаме само хора, за които можем да гарантираме.', 'Помагаме с всичко около работата: регистрация като самонаето лице, A1, Freistellung, немски данъчен номер, квартира и редовно фактуриране. Така на обекта се занимавате само с обекта.'],
@@ -169,7 +169,7 @@ async function render(ctx) {
 </div>
 <section class="wrap ab-hero">
   <div class="ab-hero-txt rv-in">
-    <span class="pill"><span class="pill-mark">${mark({ w: 13, light: true })}</span>Partner und Service s. r. o. · Nové Zámky</span>
+    <span class="pill"><span class="pill-mark">${mark({ w: 13, light: true })}</span>${COMPANY.name} · ${COMPANY.city}</span>
     <h1 class="h1">${esc(t.h1)} <span class="or">${esc(t.h1b)}</span></h1>
     <p class="lead">${esc(t.lead)}</p>
     <div class="hm-ctas"><a class="btn btn-primary" href="${esc(ctx.url('jobs'))}">${esc(t.ctaJobs)} →</a><a class="btn btn-ghost" href="#firma">${esc(t.ctaCon)}</a></div>
@@ -207,9 +207,9 @@ ${team.length ? `<section class="wrap ab-sec" aria-labelledby="ab-team-h">
     <div class="ab-co-in">
       <span class="sp-kicker">${esc(t.coK)}</span><h2 class="ab-aud-h">${COMPANY.name}</h2>
       <dl class="ab-dl">
-        <dt>${esc(t.seat)}</dt><dd>Podzámska 9468/4A<br>940 71 Nové Zámky</dd>
+        <dt>${esc(t.seat)}</dt><dd>${COMPANY.street}<br>${COMPANY.zip} ${COMPANY.city}</dd>
         <dt>${esc(t.ico)}</dt><dd>${COMPANY.ico}</dd>
-        <dt>${esc(t.phone)}</dt><dd><a class="b" href="${tel(PHONE)}">${PHONE}</a><br><a class="b" href="${tel(PHONE2)}">${PHONE2}</a></dd>
+        <dt>${esc(t.phone)}</dt><dd><a class="b" href="${tel(PHONE)}">${PHONE}</a></dd>
         <dt>${esc(t.mail)}</dt><dd><a class="b or" href="mailto:${MAIL}">${MAIL}</a></dd>
         <dt>${esc(t.open)}</dt><dd>${esc(t.hours)}</dd>
       </dl>

@@ -16,12 +16,14 @@
 
 const { SITES } = require('./shared/sites');
 const { IMG } = require('./shared/jobs');
+const { PHONE } = require('./shared/company');
 
 const DEFAULTS = {
   contacts: {
-    sk: { phone1: '+421 910 523 858', phone2: '+421 910 523 958', email: 'info@danubra.sk' },
-    eu: { phone: '+421 910 523 958', email: 'info@danubra.eu' },
-    whatsapp: '+421 910 523 858',
+    // Jedno číslo na oboch weboch aj na WhatsAppe (web/shared/company.js → PHONE).
+    sk: { phone1: PHONE, email: 'info@danubra.sk' },
+    eu: { phone: PHONE, email: 'info@danubra.eu' },
+    whatsapp: PHONE,
   },
 };
 
@@ -130,7 +132,6 @@ function replacements(siteKey, rows) {
   const D = DEFAULTS.contacts;
   if (siteKey === 'sk') {
     phone(D.sk.phone1, c.sk && c.sk.phone1);
-    phone(D.sk.phone2, c.sk && c.sk.phone2);
     if (c.sk && c.sk.email && c.sk.email !== D.sk.email && MAIL_OK.test(c.sk.email)) pairs.push([D.sk.email, c.sk.email]);
   } else {
     phone(D.eu.phone, c.eu && c.eu.phone);
@@ -153,7 +154,7 @@ function postProcess(html, pairs) {
  * Kontakty), a kde nič nie je alebo hodnota nie je platná, pôvodné.
  * Používajú ich aj automatické e-maily (web/notify.js), aby potvrdenie
  * neukazovalo iné číslo než web.
- * @returns {{ sk: { phone1, phone2, email }, eu: { phone, email }, whatsapp }}
+ * @returns {{ sk: { phone1, email }, eu: { phone, email }, whatsapp }}
  */
 function contactsOf(rows = {}) {
   const c = (rows && rows.contacts) || {};
@@ -162,7 +163,7 @@ function contactsOf(rows = {}) {
   const ml = (v, d) => (v && MAIL_OK.test(String(v).trim()) ? String(v).trim() : d);
   const sk = c.sk || {}, eu = c.eu || {};
   return {
-    sk: { phone1: ph(sk.phone1, D.sk.phone1), phone2: ph(sk.phone2, D.sk.phone2), email: ml(sk.email, D.sk.email) },
+    sk: { phone1: ph(sk.phone1, D.sk.phone1), email: ml(sk.email, D.sk.email) },
     eu: { phone: ph(eu.phone, D.eu.phone), email: ml(eu.email, D.eu.email) },
     whatsapp: ph(c.whatsapp, D.whatsapp),
   };

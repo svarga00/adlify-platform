@@ -18,7 +18,9 @@ const waDigits = (p) => String(p || '').replace(/\D/g, '');
 
 const INK = '#0A1B3D', OR = '#F07E22', T2 = '#4A5570', T3 = '#6F7A92', CHALK = '#F4F4F1', LINE = '#E6E8EC';
 const FONT = "'Hanken Grotesk',Arial,Helvetica,sans-serif", HEAD = "'Outfit',Arial,Helvetica,sans-serif";
-const ADDR = 'DANUBRA · Partner und Service s. r. o. · Podzámska 9468/4A, 940 71 Nové Zámky';
+const CO = require('./shared/company');
+// Riadok s firmou v päte e-mailov — z jedného miesta (web/shared/company.js).
+const ADDR = `${CO.COMPANY.name} · ${CO.ADDR}`;
 
 const L = {
   sk: { subj: 'Prihlášku sme dostali', ref: 'Prihláška', thanks: (n) => `Ďakujeme${n ? `, ${n}` : ''}. Prihlášku sme dostali.`,
@@ -139,7 +141,7 @@ function confirmEnquiry({ lang = 'de', trades = [], headcount = null, location =
       <img src="${assets}/img/email/danubra-mark-white.png" width="26" height="23" alt="" style="display:inline-block;margin-top:14px;border:0;"></div></td>
     <td style="vertical-align:middle;font:400 14px/1.5 ${FONT};color:${T2};"><b style="color:${INK};">${esc(t.contact)}: ${esc(who)}</b><br>${esc([contact.phone, contact.email].filter(Boolean).join(' · '))}</td>
   </tr></table></td></tr>`;
-  const foot = `DANUBRA · Partner und Service s. r. o. · Podzámska 9468/4A, 940 71 Nové Zámky, ${t.country} · ${t.web}`;
+  const foot = `${ADDR}, ${t.country} · ${t.web}`;
   const text = [t.h, '', t.sub, '', ...cells.map(([k, v]) => `${k}: ${v}`), '', `${t.contact}: ${who}${contact.phone ? ` · ${contact.phone}` : ''}${contact.email ? ` · ${contact.email}` : ''}`, '', foot].join('\n');
   return { subject: `${t.subj}${tradeNames ? ` – ${tradeNames}` : ''}`, html: shell({ assets, ref: `${t.ref} ${ref}`, inner, foot: esc(foot) }), text };
 }

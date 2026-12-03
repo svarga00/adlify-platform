@@ -12,14 +12,13 @@
 const { esc, each } = require('../../shared/h');
 const PROF = require('../../shared/professions');
 const { icon } = require('../../shared/icons');
-const { PHONE, PHONE2, MAIL, tel, spokenField } = require('../common');
+const { PHONE, MAIL, tel, spokenField } = require('../common');
+const CO = require('../../shared/company');
 const LG = require('../../../app/lib/brand-logo.js');
 
-const ADDR = 'Podzámska 9468/4A, 940 71 Nové Zámky';
-const MAPS = 'https://maps.google.com/?q=Podz%C3%A1mska+9468/4A,+940+71+Nov%C3%A9+Z%C3%A1mky';
-const ROUTE = 'https://www.google.com/maps/dir/?api=1&destination=Podz%C3%A1mska+9468%2F4A+Nov%C3%A9+Z%C3%A1mky';
+const { ADDR, MAPS, ROUTE } = CO;
 const WA = `https://wa.me/${PHONE.replace(/\D/g, '')}`;
-const COMPANY = { name: 'Partner und Service s. r. o.', ico: '57553921', dic: '2122816839', icdph: 'SK2122816839' };
+const COMPANY = CO.COMPANY;
 
 /** Texty kontaktného formulára (home, kontakt). */
 const F = {
@@ -108,89 +107,89 @@ function mapBox(t, cls = '') {
 
 const T = {
   sk: {
-    title: 'Kontakt – telefón, WhatsApp, e-mail | DANUBRA', desc: 'Zavolajte, napíšte na WhatsApp alebo pošlite správu. Kancelária Nové Zámky, Po–Pia 8:00–16:00. Hovoríme po slovensky, česky, maďarsky aj nemecky.',
+    title: 'Kontakt – telefón, WhatsApp, e-mail | DANUBRA', desc: 'Zavolajte, napíšte na WhatsApp alebo pošlite správu. Kancelária Trnava, Po–Pia 8:00–16:00. Hovoríme po slovensky, česky, maďarsky aj nemecky.',
     home: 'Domov', crumb: 'Kontakt',
     h1: 'Sme tu pre Vás', lead: 'Najrýchlejšie nás zastihnete telefonicky alebo na WhatsApp. Hovoríme po slovensky, česky, maďarsky aj nemecky.',
     phone: 'Telefón', or: 'alebo', wa: 'WhatsApp', waH: 'Napíšte nám', waP: 'Pošlite správu kedykoľvek', mail: 'E-mail', mailP: 'Odpoveď do 24 hodín',
     fH: 'Napíšte nám', fSub: 'Vyplňte, čo viete. Zvyšok doladíme po telefóne.',
-    office: 'Kancelária Nové Zámky', route: 'Trasa', openMap: 'Otvoriť v mapách',
+    office: 'Kancelária Trnava', route: 'Trasa', openMap: 'Otvoriť v mapách',
     hoursH: 'Otváracie hodiny', days: [['Po – Pia', '8:00 – 16:00'], ['Sobota', 'na telefóne'], ['Nedeľa', 'zatvorené']],
     company: 'Firemné údaje', ico: 'IČO', dic: 'DIČ', icdph: 'IČ DPH',
     b2bH: 'Ste firma v Nemecku a hľadáte ľudí?', b2bP: 'Pre firmy máme samostatný web v nemčine a angličtine.', b2bCta: 'Prejsť na danubra.eu',
   },
   cz: {
-    title: 'Kontakt – telefon, WhatsApp, e-mail | DANUBRA', desc: 'Zavolejte, napište na WhatsApp nebo pošlete zprávu. Kancelář Nové Zámky, Po–Pá 8:00–16:00. Mluvíme slovensky, česky, maďarsky i německy.',
+    title: 'Kontakt – telefon, WhatsApp, e-mail | DANUBRA', desc: 'Zavolejte, napište na WhatsApp nebo pošlete zprávu. Kancelář Trnava, Po–Pá 8:00–16:00. Mluvíme slovensky, česky, maďarsky i německy.',
     home: 'Domů', crumb: 'Kontakt',
     h1: 'Jsme tu pro Vás', lead: 'Nejrychleji nás zastihnete telefonicky nebo na WhatsApp. Mluvíme slovensky, česky, maďarsky i německy.',
     phone: 'Telefon', or: 'nebo', wa: 'WhatsApp', waH: 'Napište nám', waP: 'Pošlete zprávu kdykoli', mail: 'E-mail', mailP: 'Odpověď do 24 hodin',
     fH: 'Napište nám', fSub: 'Vyplňte, co víte. Zbytek doladíme po telefonu.',
-    office: 'Kancelář Nové Zámky', route: 'Trasa', openMap: 'Otevřít v mapách',
+    office: 'Kancelář Trnava', route: 'Trasa', openMap: 'Otevřít v mapách',
     hoursH: 'Otevírací doba', days: [['Po – Pá', '8:00 – 16:00'], ['Sobota', 'na telefonu'], ['Neděle', 'zavřeno']],
     company: 'Firemní údaje', ico: 'IČO', dic: 'DIČ', icdph: 'IČ DPH',
     b2bH: 'Jste firma v Německu a hledáte lidi?', b2bP: 'Pro firmy máme samostatný web v němčině a angličtině.', b2bCta: 'Přejít na danubra.eu',
   },
   hu: {
-    title: 'Kapcsolat – telefon, WhatsApp, e-mail | DANUBRA', desc: 'Hívjon, írjon WhatsAppon vagy küldjön üzenetet. Iroda: Érsekújvár (Nové Zámky), H–P 8:00–16:00. Beszélünk szlovákul, csehül, magyarul és németül.',
+    title: 'Kapcsolat – telefon, WhatsApp, e-mail | DANUBRA', desc: 'Hívjon, írjon WhatsAppon vagy küldjön üzenetet. Iroda: Nagyszombat (Trnava), H–P 8:00–16:00. Beszélünk szlovákul, csehül, magyarul és németül.',
     home: 'Kezdőlap', crumb: 'Kapcsolat',
     h1: 'Itt vagyunk Önért', lead: 'Telefonon vagy WhatsAppon ér el minket a leggyorsabban. Beszélünk szlovákul, csehül, magyarul és németül.',
     phone: 'Telefon', or: 'vagy', wa: 'WhatsApp', waH: 'Írjon nekünk', waP: 'Üzenjen bármikor', mail: 'E-mail', mailP: 'Válasz 24 órán belül',
     fH: 'Írjon nekünk', fSub: 'Töltse ki, amit tud. A többit telefonon pontosítjuk.',
-    office: 'Iroda, Érsekújvár (Nové Zámky)', route: 'Útvonal', openMap: 'Megnyitás térképen',
+    office: 'Iroda, Nagyszombat (Trnava)', route: 'Útvonal', openMap: 'Megnyitás térképen',
     hoursH: 'Nyitvatartás', days: [['H – P', '8:00 – 16:00'], ['Szombat', 'telefonon'], ['Vasárnap', 'zárva']],
     company: 'Cégadatok', ico: 'Cégazonosító (IČO)', dic: 'Adószám (DIČ)', icdph: 'Közösségi adószám',
     b2bH: 'Németországi cég, és munkaerőt keres?', b2bP: 'A cégeknek külön weboldalunk van német és angol nyelven.', b2bCta: 'Tovább a danubra.eu oldalra',
   },
   de: {
-    title: 'Kontakt – Telefon, WhatsApp, E-Mail | DANUBRA', desc: 'Rufen Sie an, schreiben Sie per WhatsApp oder senden Sie eine Nachricht. Büro Nové Zámky, Mo–Fr 8:00–16:00. Wir sprechen Slowakisch, Tschechisch, Ungarisch und Deutsch.',
+    title: 'Kontakt – Telefon, WhatsApp, E-Mail | DANUBRA', desc: 'Rufen Sie an, schreiben Sie per WhatsApp oder senden Sie eine Nachricht. Büro Trnava, Mo–Fr 8:00–16:00. Wir sprechen Slowakisch, Tschechisch, Ungarisch und Deutsch.',
     home: 'Start', crumb: 'Kontakt',
     h1: 'Wir sind für Sie da', lead: 'Am schnellsten erreichen Sie uns telefonisch oder per WhatsApp. Wir sprechen Slowakisch, Tschechisch, Ungarisch und Deutsch.',
     phone: 'Telefon', or: 'oder', wa: 'WhatsApp', waH: 'Schreiben Sie uns', waP: 'Nachricht jederzeit möglich', mail: 'E-Mail', mailP: 'Antwort innerhalb von 24 Stunden',
     fH: 'Schreiben Sie uns', fSub: 'Füllen Sie aus, was Sie wissen. Den Rest klären wir am Telefon.',
-    office: 'Büro Nové Zámky', route: 'Route', openMap: 'In Karten öffnen',
+    office: 'Büro Trnava', route: 'Route', openMap: 'In Karten öffnen',
     hoursH: 'Öffnungszeiten', days: [['Mo – Fr', '8:00 – 16:00'], ['Samstag', 'telefonisch'], ['Sonntag', 'geschlossen']],
     company: 'Firmendaten', ico: 'IČO (Firmennummer)', dic: 'DIČ (Steuernummer)', icdph: 'USt-IdNr.',
     b2bH: 'Sie sind eine Firma in Deutschland und suchen Fachkräfte?', b2bP: 'Für Unternehmen haben wir eine eigene Website auf Deutsch und Englisch.', b2bCta: 'Zu danubra.eu',
   },
   en: {
-    title: 'Contact – phone, WhatsApp, email | DANUBRA', desc: 'Call us, message us on WhatsApp or send an enquiry. Office in Nové Zámky, Mon–Fri 8:00–16:00. We speak Slovak, Czech, Hungarian and German.',
+    title: 'Contact – phone, WhatsApp, email | DANUBRA', desc: 'Call us, message us on WhatsApp or send an enquiry. Office in Trnava, Mon–Fri 8:00–16:00. We speak Slovak, Czech, Hungarian and German.',
     home: 'Home', crumb: 'Contact',
     h1: 'We’re here for you', lead: 'The quickest way to reach us is by phone or WhatsApp. We speak Slovak, Czech, Hungarian and German.',
     phone: 'Phone', or: 'or', wa: 'WhatsApp', waH: 'Message us', waP: 'Send a message any time', mail: 'Email', mailP: 'Reply within 24 hours',
     fH: 'Write to us', fSub: 'Fill in what you know. We’ll sort out the rest by phone.',
-    office: 'Office in Nové Zámky', route: 'Directions', openMap: 'Open in Maps',
+    office: 'Office in Trnava', route: 'Directions', openMap: 'Open in Maps',
     hoursH: 'Opening hours', days: [['Mon – Fri', '8:00 – 16:00'], ['Saturday', 'by phone'], ['Sunday', 'closed']],
     company: 'Company details', ico: 'Company ID (IČO)', dic: 'Tax ID (DIČ)', icdph: 'VAT ID',
     b2bH: 'A company in Germany looking for tradespeople?', b2bP: 'We have a separate website for companies, in German and English.', b2bCta: 'Go to danubra.eu',
   },
   ro: {
-    title: 'Contact – telefon, WhatsApp, e-mail | DANUBRA', desc: 'Sunați, scrieți pe WhatsApp sau trimiteți un mesaj. Birou în Nové Zámky, Lu–Vi 8:00–16:00. Vorbim slovacă, cehă, maghiară, germană și engleză.',
+    title: 'Contact – telefon, WhatsApp, e-mail | DANUBRA', desc: 'Sunați, scrieți pe WhatsApp sau trimiteți un mesaj. Birou în Trnava, Lu–Vi 8:00–16:00. Vorbim slovacă, cehă, maghiară, germană și engleză.',
     home: 'Acasă', crumb: 'Contact',
     h1: 'Suntem aici pentru Dvs.', lead: 'Cel mai rapid ne găsiți la telefon sau pe WhatsApp. Vorbim slovacă, cehă, maghiară, germană și engleză.',
     phone: 'Telefon', or: 'sau', wa: 'WhatsApp', waH: 'Scrieți-ne', waP: 'Trimiteți un mesaj oricând', mail: 'E-mail', mailP: 'Răspuns în 24 de ore',
     fH: 'Scrieți-ne', fSub: 'Completați ce știți. Restul stabilim la telefon.',
-    office: 'Birou Nové Zámky', route: 'Traseu', openMap: 'Deschide în Maps',
+    office: 'Birou Trnava', route: 'Traseu', openMap: 'Deschide în Maps',
     hoursH: 'Program', days: [['Lu – Vi', '8:00 – 16:00'], ['Sâmbătă', 'la telefon'], ['Duminică', 'închis']],
     company: 'Date firmă', ico: 'Nr. înreg. (IČO)', dic: 'Cod fiscal (DIČ)', icdph: 'Cod TVA',
     b2bH: 'Sunteți o firmă din Germania și căutați oameni?', b2bP: 'Pentru firme avem un site separat în germană și engleză.', b2bCta: 'Mergeți la danubra.eu',
   },
   pl: {
-    title: 'Kontakt – telefon, WhatsApp, e-mail | DANUBRA', desc: 'Zadzwoń, napisz na WhatsApp lub wyślij wiadomość. Biuro Nové Zámky, Pn–Pt 8:00–16:00. Mówimy po słowacku, czesku, węgiersku, niemiecku i angielsku.',
+    title: 'Kontakt – telefon, WhatsApp, e-mail | DANUBRA', desc: 'Zadzwoń, napisz na WhatsApp lub wyślij wiadomość. Biuro Trnawa, Pn–Pt 8:00–16:00. Mówimy po słowacku, czesku, węgiersku, niemiecku i angielsku.',
     home: 'Start', crumb: 'Kontakt',
     h1: 'Jesteśmy do Państwa dyspozycji', lead: 'Najszybciej można nas zastać telefonicznie lub na WhatsApp. Mówimy po słowacku, czesku, węgiersku, niemiecku i angielsku.',
     phone: 'Telefon', or: 'lub', wa: 'WhatsApp', waH: 'Napisz do nas', waP: 'Wiadomość o dowolnej porze', mail: 'E-mail', mailP: 'Odpowiedź w ciągu 24 godzin',
     fH: 'Napisz do nas', fSub: 'Prosimy wpisać to, co Państwo wiedzą. Resztę ustalimy telefonicznie.',
-    office: 'Biuro Nové Zámky', route: 'Trasa', openMap: 'Otwórz w mapach',
+    office: 'Biuro Trnawa', route: 'Trasa', openMap: 'Otwórz w mapach',
     hoursH: 'Godziny otwarcia', days: [['Pn – Pt', '8:00 – 16:00'], ['Sobota', 'telefonicznie'], ['Niedziela', 'zamknięte']],
     company: 'Dane firmy', ico: 'Nr rej. (IČO)', dic: 'NIP (DIČ)', icdph: 'NIP UE',
     b2bH: 'Firma z Niemiec szukająca pracowników?', b2bP: 'Dla firm mamy osobną stronę po niemiecku i angielsku.', b2bCta: 'Przejdź na danubra.eu',
   },
   bg: {
-    title: 'Контакт – телефон, WhatsApp, имейл | DANUBRA', desc: 'Обадете се, пишете в WhatsApp или изпратете съобщение. Офис Нове Замки, Пон–Пет 8:00–16:00. Говорим словашки, чешки, унгарски, немски и английски.',
+    title: 'Контакт – телефон, WhatsApp, имейл | DANUBRA', desc: 'Обадете се, пишете в WhatsApp или изпратете съобщение. Офис Търнава, Пон–Пет 8:00–16:00. Говорим словашки, чешки, унгарски, немски и английски.',
     home: 'Начало', crumb: 'Контакт',
     h1: 'Тук сме за Вас', lead: 'Най-бързо ще ни откриете по телефона или в WhatsApp. Говорим словашки, чешки, унгарски, немски и английски.',
     phone: 'Телефон', or: 'или', wa: 'WhatsApp', waH: 'Пишете ни', waP: 'Изпратете съобщение по всяко време', mail: 'Имейл', mailP: 'Отговор до 24 часа',
     fH: 'Пишете ни', fSub: 'Попълнете каквото знаете. Останалото ще уточним по телефона.',
-    office: 'Офис Нове Замки', route: 'Маршрут', openMap: 'Отвори в карти',
+    office: 'Офис Търнава', route: 'Маршрут', openMap: 'Отвори в карти',
     hoursH: 'Работно време', days: [['Пон – Пет', '8:00 – 16:00'], ['Събота', 'по телефона'], ['Неделя', 'затворено']],
     company: 'Данни за фирмата', ico: 'Рег. номер (IČO)', dic: 'Данъчен номер (DIČ)', icdph: 'ДДС номер',
     b2bH: 'Фирма от Германия, която търси хора?', b2bP: 'За фирми имаме отделен сайт на немски и английски.', b2bCta: 'Към danubra.eu',
@@ -208,7 +207,7 @@ async function render(ctx) {
   <div class="sp-head-in rv-in"><h1 class="sp-h1">${esc(t.h1)}</h1><p class="lead sp-lead">${esc(t.lead)}</p></div>
 </div>
 <section class="wrap ct-cards">
-  <a class="ct-card ct-card-phone lift rv" href="${tel(PHONE)}"><span class="ct-ico">${ICO.phone}</span><span class="ct-k">${esc(t.phone)}</span><strong class="ct-v">${PHONE}</strong><span class="ct-s">${esc(t.or)} ${PHONE2}</span></a>
+  <a class="ct-card ct-card-phone lift rv" href="${tel(PHONE)}"><span class="ct-ico">${ICO.phone}</span><span class="ct-k">${esc(t.phone)}</span><strong class="ct-v">${PHONE}</strong></a>
   <a class="ct-card ct-card-wa lift rv" href="${WA}" target="_blank" rel="noopener"><span class="ct-ico">${ICO.wa}</span><span class="ct-k">${esc(t.wa)}</span><strong class="ct-v">${esc(t.waH)}</strong><span class="ct-s">${esc(t.waP)}</span></a>
   <a class="ct-card ct-card-mail lift rv" href="mailto:${MAIL}"><span class="ct-ico">${ICO.mail}</span><span class="ct-k">${esc(t.mail)}</span><strong class="ct-v">${MAIL}</strong><span class="ct-s">${esc(t.mailP)}</span></a>
 </section>

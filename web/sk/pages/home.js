@@ -7,7 +7,8 @@ const { esc, each } = require('../../shared/h');
 const { mark } = require('../../shared/brand');
 const PROF = require('../../shared/professions');
 const { IMG } = require('../../shared/jobs');
-const { PHONE, PHONE2, MAIL, tel, rate, langReqBox } = require('../common');
+const { PHONE, MAIL, tel, rate, langReqBox } = require('../common');
+const { COMPANY } = require('../../shared/company');
 const { contactForm, ICO, WA, ADDR } = require('./contact');
 
 const T = {
@@ -179,10 +180,9 @@ ${jobs.length ? `<section class="wrap sec hm-jobs" aria-labelledby="hm-jobs-h">
     <h2 class="h2" id="hm-con-h">${esc(t.conH)}</h2>
     <p class="hm-con-sub">${esc(t.conSub)}</p>
     <a class="hm-tel" href="${tel(PHONE)}">${PHONE}</a>
-    <a class="hm-tel" href="${tel(PHONE2)}">${PHONE2}</a>
     <div class="hm-con-btns"><a class="btn hm-btn-white" href="${tel(PHONE)}">${callIco}${PHONE}</a><a class="btn btn-wa" href="${WA}" target="_blank" rel="noopener">${ICO.wa}${esc(t.wa)}</a></div>
     <a class="hm-mail" href="mailto:${MAIL}">${MAIL}</a>
-    <p class="hm-addr">Partner und Service s. r. o.<br>${esc(ADDR)}<br>${esc(t.hours)}</p>
+    <p class="hm-addr">${COMPANY.name}<br>${esc(ADDR)}<br>${esc(t.hours)}</p>
   </div>
   <div class="card sp-formcard hm-formcard rv">${contactForm(ctx)}</div>
 </section>`;
