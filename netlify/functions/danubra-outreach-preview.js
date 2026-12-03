@@ -50,7 +50,13 @@ exports.handler = async (event) => {
     if (box && box.active && await srv.canUse(g.user.id, box.id)) mb = box;
   }
   const pitch = Pack.pitchFor({ lead, search: ctx.search, marketing: ctx.marketing, lang });
-  const contact = Pack.contactOf(mb, { full_name: (g.user.user_metadata && g.user.user_metadata.full_name) || '' });
+  // Meno toho, kto píše (člen appky) — do podpisu a prezentácie, rovnako ako pri odoslaní.
+  let sender = (g.user.user_metadata && g.user.user_metadata.full_name) || '';
+  try {
+    const { data: me } = await supabase.from('danubra_members').select('full_name').eq('user_id', g.user.id).limit(1);
+    if (me && me[0] && me[0].full_name) sender = me[0].full_name;
+  } catch (e) { /* meno nie je podmienka náhľadu */ }
+  const contact = Pack.contactOf(mb, { full_name: sender }, ctx.supplier);
 
   if (b.kind === 'pdf') {
     let pdf;
@@ -63,7 +69,7 @@ exports.handler = async (event) => {
   const site = O.siteUrl();
   const attach = Pack.wantsAttachment(b.attach_presentation, step, ctx.marketing);
   const mail = Pack.email({ lead, search: ctx.search, marketing: ctx.marketing, supplier: ctx.supplier, mb, body: String(b.body || ''),
-    subject: String(b.subject || '').slice(0, 300), lang, step, pitch, unsubscribeUrl: `${site}/.netlify/functions/danubra-unsubscribe?t=…`,
+    subject: String(b.subject || '').slice(0, 300), lang, step, pitch, sender, unsubscribeUrl: `${site}/.netlify/functions/danubra-unsubscribe?t=…`,
     assets: `${site}/web/public`, attachment: attach ? { name: pitch.fileName, pages: 4 } : null });
   return out(200, { html: mail.html, text: mail.text, trade: pitch.trade.key, headline: pitch.headline,
     attachment: attach ? { name: pitch.fileName } : null });

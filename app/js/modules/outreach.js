@@ -33,7 +33,7 @@
   const OO = () => window.DanubraOutreach;
   const MM = () => window.DanubraMail;
   const COLS = 'id,lead_id,partner_id,mailbox_id,mail_message_id,step,lang,to_email,subject,status,error,sent_at,sent_by,'
-    + 'message_id,opened_at,open_count,last_opened_at,auto_opened_at,auto_open_count,clicked_at,click_count,last_clicked_at,'
+    + 'message_id,in_reply_to,opened_at,open_count,last_opened_at,auto_opened_at,auto_open_count,clicked_at,click_count,last_clicked_at,'
     + 'auto_click_count,replied_at,reply_message_id,bounced_at,unsubscribed_at,next_followup_at,created_at,archived_at';
 
   /** Stĺpec a filter Remeslo (087) z Nových firiem — `get` = riadok zoznamu → firma. */
@@ -110,10 +110,16 @@
       if (this._boxes) return;
       const { data } = await DB.list('mailboxes', { select: 'id,name,email,display_name,signature,signature_card,active', limit: 100 });
       // Databáza vráti len schránky, ku ktorým má človek prístup (058).
-      this.boxes = (data || []).filter(b => b.active !== false);
+      // Schránky na doméne danubra idú prvé — stará adresa (punds) sa neponúka ako predvolená.
+      this.boxes = (data || []).filter(b => b.active !== false)
+        .sort((a, b) => Number(OO().legacyBox(a.email)) - Number(OO().legacyBox(b.email)));
       this._boxes = true;
     },
     cfg() { return OO().settings(Danubra.cfg('marketing')); },
+    /** Údaje firmy tak, ako idú firmám — telefón je linka pre firmy (Nastavenia oslovovania). */
+    sup() { return OO().firmSupplier(Danubra.supplier(), Danubra.cfg('marketing')); },
+    /** Kto píše — do podpisu, keď schránka žiadny nemá. */
+    whoSig() { return { phone: OO().firmPhone(Danubra.cfg('marketing')), name: OO().personName(Danubra.me && Danubra.me.full_name), lang: (this._c && this._c.lang) || 'de' }; },
     sum(leadId) { return this._sum.get(leadId) || OO().summary([]); },
     ofLead(leadId) { return OO().ofLead(this.rows, leadId); },
     lead(id) { return ((window.Lead && Lead.rows) || []).find(r => r.id === id) || null; },
@@ -241,7 +247,7 @@
         if (o.unsubscribed_at) items.push(li('x', 'var(--red)', `Odhlásil sa ${UI.esc(this.shortDate(o.unsubscribed_at))} — už ho neoslovíme`));
         const kto = this.who(o.sent_by);
         return `<div class="otl-mail">
-          <div class="otl-head"><b>${o.step > 1 ? `Pripomenutie ${o.step - 1}` : 'Prvý e-mail'}</b>
+          <div class="otl-head"><b>${o.step > 1 ? `Pripomenutie ${o.step - 1}` : (o.in_reply_to ? 'Prvý e-mail (znova)' : 'Prvý e-mail')}</b>
             <span class="otl-subj">${UI.esc(o.subject || '')}</span>${st}</div>
           <div class="otl-meta">${kto ? `poslal(a) ${UI.esc(kto)} · ` : ''}${o.lang === 'en' ? 'po anglicky' : 'po nemecky'}</div>
           <ul class="otl-list">${items.join('')}</ul></div>`;
@@ -249,7 +255,7 @@
       const next = s.nextFollowupAt && !s.bounced
         ? `<div class="${s.waiting ? 'warnbox' : 'notebox'}" style="margin-top:8px;">${Icon('clock', 14)} Ďalšie pripomenutie ${
           UI.esc(OO().relDays(s.nextFollowupAt))} (${UI.date(s.nextFollowupAt)})${UI.tip('Keď firma do tohto dňa neodpíše, nočná kontrola založí úlohu „Pripomenúť sa firme …". Pripomenúť sa môžete aj skôr. Keď firma odpíše, pripomenutie sa zruší samo.')}</div>` : '';
-      return `${head}<div class="otl">${mails}</div>${next}<div class="js-acts">${this.button(lead)}</div>`;
+      return `${head}<div class="otl">${mails}</div>${next}<div class="js-acts">${this.button(lead)}${this.resendButton(leadId)}</div>`;
     },
 
     async openMail(id) {
@@ -262,7 +268,25 @@
     },
 
     // ── Okno „Osloviť" ─────────────────────────────────────────────────────
-    async compose(leadId, step = 1) {
+    /** Dá sa firme poslať prvý e-mail znova (oprava)? Len kým neodpísala a neodhlásila sa. */
+    canResend(leadId) {
+      const s = this.sum(leadId);
+      return !this.missing && s.count > 0 && !s.replied && !s.unsubscribed && !s.bounced;
+    },
+    /** Posledný odoslaný prvý e-mail firme. */
+    firstSent(leadId) { return OO().lastSent(this.ofLead(leadId).filter(o => (Number(o.step) || 1) <= 1)); },
+    /** Tlačidlo „Poslať znova" — opravený prvý e-mail s novou prezentáciou. */
+    resendButton(leadId) {
+      if (!this.canResend(leadId) || !this.firstSent(leadId)) return '';
+      return `<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();Outreach.compose('${leadId}', 1, { resend: true })">${Icon('repeat', 14)} Poslať prvý e-mail znova</button>${
+        UI.tip('Keď v prvom e-maile bola chyba (kontakt, príloha). Otvorí sa ten istý text s vetou ospravedlnenia; e-mail odíde znova celý, s aktuálnymi kontaktmi a novou prezentáciou, v tom istom vlákne.')}`;
+    },
+
+    /**
+     * @param {Object} opts { resend: true } = prvý e-mail znova (oprava) — text
+     *   sa prevezme z odoslaného e-mailu, šablóna ani AI sa nespúšťajú.
+     */
+    async compose(leadId, step = 1, opts = {}) {
       if (window.Lead && !Lead.loaded) await Lead.load();
       await Promise.all([this.ensure(), this.ensureBoxes()]);
       const lead = this.lead(leadId);
@@ -275,8 +299,12 @@
       // Jazyk je vždy nemčina — firmy sú nemecké. Anglicky len keď človek
       // prepne v okne; výber z predchádzajúceho okna sa neprenáša.
       this._c = { leadId, step: Number(step) || 1, lang: 'de', source: 'template', view: 'text', autoDone: false };
+      const again = !!(opts && opts.resend) && this._c.step <= 1 ? this.firstSent(leadId) : null;
+      if (opts && opts.resend && !again) return UI.toast('Firme ešte neodišiel prvý e-mail', 'err');
+      this._c.resend = !!again;
+      if (again && again.lang === 'en') this._c.lang = 'en';
       const tpl = this.tplOptions();
-      UI.modal(this._c.step > 1 ? `Pripomenúť sa — ${lead.name}` : `Osloviť — ${lead.name}`, `
+      UI.modal(this._c.resend ? `Poslať znova — ${lead.name}` : this._c.step > 1 ? `Pripomenúť sa — ${lead.name}` : `Osloviť — ${lead.name}`, `
         <form id="oc-form" autocomplete="off" onsubmit="event.preventDefault();Outreach.send()" oninput="Outreach.preview()">
           <div class="form-grid">
             ${UI.field('mailbox_id', 'Od (schránka)', { value: this.boxes[0].id, add: false, onchange: 'Outreach.preview()',
@@ -324,11 +352,33 @@
         </form>`, { wide: true, logo: this.logo(lead, 32) });
       // Prehliadač by mohol do nového <select> vrátiť starú hodnotu — nemčina natvrdo.
       const langSel = document.querySelector('#oc-form [name=lang]');
-      if (langSel) langSel.value = 'de';
+      if (langSel) langSel.value = this._c.lang;
+      if (again) return this.fillResend(again);
       this.useTemplate();
       // Osobný návrh od AI je predvolený, nie tlačidlo, na ktoré treba myslieť.
       // Beží raz po otvorení; šablóna zostáva viditeľná, kým AI píše.
       if (this.autoAi() && !this._c.autoDone) { this._c.autoDone = true; this.aiDraft({ auto: true }); }
+    },
+
+    /** „Poslať znova": text prvého e-mailu s vetou ospravedlnenia, predmet s „Korrektur:". */
+    async fillResend(prev) {
+      const f = document.getElementById('oc-form');
+      if (!f || !this._c) return;
+      this._c.autoDone = true;
+      const src = document.getElementById('oc-src');
+      if (src) src.textContent = 'Načítavam text prvého e-mailu…';
+      const { data } = await DB.list('outreach', { select: 'id,subject,body_text,lang,to_email,sent_at,template_key', filters: { id: prev.id }, limit: 1 });
+      const o = (data || [])[0] || prev;
+      if (!document.getElementById('oc-form') || !this._c || !this._c.resend) return;
+      const E = window.DanubraOutreachEmail;
+      const d = E && o.body_text ? E.resendDraft(o, this._c.lang) : { subject: o.subject || '', body: '' };
+      if (!d.body) { this.useTemplate(); if (src) src.textContent = 'Text prvého e-mailu sa nenačítal — je tu šablóna.'; return; }
+      f.querySelector('[name=subject]').value = d.subject;
+      f.querySelector('[name=body]').value = d.body;
+      if (o.to_email) f.querySelector('[name=to]').value = o.to_email;
+      this._c.source = 'resend'; this._c.template_key = o.template_key || prev.template_key || null; this._c.filled = d.body;
+      if (src) src.textContent = `Text prvého e-mailu z ${this.shortDate(o.sent_at || prev.sent_at)} s vetou ospravedlnenia — prečítajte si ho a upravte.`;
+      this.preview();
     },
 
     /** Má sa po otvorení okna sám napísať osobný návrh (AI)? Pamätá sa v prehliadači, predvolene áno. */
@@ -360,7 +410,7 @@
      */
     _vars(lead, lang) {
       const prev = this._c.step > 1 ? OO().lastSent(this.ofLead(lead.id)) : null;
-      return { prev, v: OO().vars(lead, { supplier: Danubra.supplier(), lang, portfolio: this.cfg().portfolio, prev,
+      return { prev, v: OO().vars(lead, { supplier: this.sup(), lang, portfolio: this.cfg().portfolio, prev,
         search: this.searchOf(lead), marketing: Danubra.cfg('marketing'), attach: this.attachOn(),
         similarName: window.Lead && lead.similar_to ? Lead.partnerName(lead.similar_to) : '' }) };
     },
@@ -445,14 +495,21 @@
       const lead = this.lead(this._c.leadId) || {};
       const box = this.boxes.find(x => x.id === d.mailbox_id) || {};
       const sig = MM() ? MM().sigOf(box) : '';
+      // Podpis v náhľade = čo naozaj odíde: bez podpisu schránky meno a linka pre firmy.
+      const E0 = window.DanubraOutreachEmail;
+      const sigShown = E0 ? E0.signatureOf(box, MM(), sig, '', this.whoSig()).text : sig;
       const cfg = this.cfg();
       const chk = OO().canSend({ lead, email: d.to, optouts: this.optouts, sentToday: this.sentToday(), cfg,
-        step: this._c.step, history: this.ofLead(lead.id) });
-      const s = Danubra.supplier();
+        step: this._c.step, history: this.ofLead(lead.id), resend: !!this._c.resend });
+      const s = this.sup();
       const chyba = OO().impressumMissing(s);
       const blocks = [...chk.blocks.map(x => x.text), ...(chyba.length ? [`V Nastaveniach → Fakturačné údaje chýba pre Impressum: ${chyba.join(', ')}.`] : [])];
       const nevyplnene = [...new Set((`${d.subject} ${d.body}`.match(/\{[a-z_]+(\|[^{}]*)?\}/g) || []))];
+      const stara = OO().legacyBox(box.email);
       const warns = [...chk.warns.map(x => x.text),
+        ...(stara ? [`Schránka ${box.email} má starú adresu (punds) — firma ju uvidí ako odosielateľa a pôjde na ňu aj odpoveď. ${
+          this.boxes.some(b => !OO().legacyBox(b.email)) ? 'Vyberte hore schránku na doméne danubra.' : 'Pridajte schránku na doméne danubra (Nastavenia → Schránky).'}`] : []),
+        ...(this._c.resend ? ['Firma tento e-mail už raz dostala. Odíde znova celý — s aktuálnymi kontaktmi a novou prezentáciou, v tom istom vlákne.'] : []),
         ...(nevyplnene.length ? [`V texte zostalo ${nevyplnene.join(', ')} — firma nemá ten údaj. Prepíšte to vlastnými slovami.`] : [])];
       const c = document.getElementById('oc-check');
       if (c) {
@@ -462,7 +519,7 @@
       const odhl = `${location.origin}/.netlify/functions/danubra-unsubscribe?t=…`;
       const p = document.getElementById('oc-preview');
       if (p) {
-        p.textContent = `Komu: ${d.to || '—'}\nPredmet: ${d.subject || ''}\n\n${String(d.body || '').trim()}${sig ? `\n\n-- \n${sig}` : ''}\n${OO().footerText(s, odhl, this._c.lang)}`;
+        p.textContent = `Komu: ${d.to || '—'}\nPredmet: ${d.subject || ''}\n\n${String(d.body || '').trim()}${sigShown ? `\n\n-- \n${sigShown}` : ''}\n${OO().footerText(s, odhl, this._c.lang)}`;
       }
       const go = document.getElementById('oc-go');
       if (go) go.disabled = !!blocks.length || !String(d.subject || '').trim() || String(d.body || '').trim().length < 20;
@@ -503,8 +560,8 @@
       const assets = `${location.origin}/web/public`;
       const E = DanubraOutreachEmail;
       const parts = E.splitSignature(`${String(d.body || '').replace(/\s+$/, '')}${sig ? `\n\n-- \n${sig}` : ''}`);
-      const r = E.build({ lang: this._c.lang, subject: d.subject, body: parts.text, pitch, supplier: Danubra.supplier(),
-        signature: E.signatureOf(box, MM(), parts.signature, assets), replyTo: box.email || '', step: this._c.step, assets,
+      const r = E.build({ lang: this._c.lang, subject: d.subject, body: parts.text, pitch, supplier: this.sup(),
+        signature: E.signatureOf(box, MM(), parts.signature, assets, this.whoSig()), replyTo: box.email || '', step: this._c.step, assets,
         unsubscribeUrl: `${location.origin}/.netlify/functions/danubra-unsubscribe?t=…`,
         attachment: d.attach_presentation ? { name: pitch.fileName, pages: 4 } : null });
       fr.srcdoc = r.html;
@@ -545,6 +602,7 @@
           lead_id: this._c.leadId, mailbox_id: d.mailbox_id, step: this._c.step, lang: this._c.lang, to: d.to,
           subject: d.subject, body: `${String(d.body || '').replace(/\s+$/, '')}${sig ? `\n\n-- \n${sig}` : ''}`,
           template_key: this._c.template_key || null, attach_presentation: !!d.attach_presentation,
+          resend: !!this._c.resend,
         });
         UI.closeModal();
         UI.toast(`${r.next_followup_at ? `E-mail odišiel. Pripomenúť sa ${OO().relDays(r.next_followup_at)}, ak firma neodpíše.` : 'E-mail odišiel.'}${
@@ -737,6 +795,9 @@
           { ico: 'mail', label: 'Pripomenúť sa e-mailom', show: (r) => !this.missing && r.lead.id && this.nextStep(r.lead) > 1
             && OO().lastSent(this.ofLead(r.lead.id)) && OO().lastSent(this.ofLead(r.lead.id)).id === r.o.id,
             run: (r) => this.compose(r.lead.id, this.nextStep(r.lead)) },
+          { ico: 'repeat', label: 'Poslať prvý e-mail znova', show: (r) => r.lead.id && this.canResend(r.lead.id)
+            && this.firstSent(r.lead.id) && this.firstSent(r.lead.id).id === r.o.id,
+            run: (r) => this.compose(r.lead.id, 1, { resend: true }) },
           { ico: 'chevron', label: 'Otvoriť firmu', run: (r) => Lead.detail(r.o.lead_id) },
         ],
         columns: [
@@ -1044,7 +1105,8 @@
               tip: 'Kam vedie tlačidlo v e-maile. Len https://. Klik sa zapíše ako „Klikol".' })}
             ${UI.field('p_contact_name', 'Kontakt v prezentácii — meno', { value: (Danubra.cfg('marketing').presentation || {}).contact_name || '',
               placeholder: 'prázdne = meno z vizitky schránky', tip: 'Kto je na poslednej strane prezentácie. Keď je prázdne, berie sa vizitka schránky, z ktorej e-mail odchádza.' })}
-            ${UI.field('p_contact_phone', 'Kontakt v prezentácii — telefón', { value: (Danubra.cfg('marketing').presentation || {}).contact_phone || '', placeholder: '+421 …' })}
+            ${UI.field('p_contact_phone', 'Telefón pre firmy (e-mail aj prezentácia)', { value: (Danubra.cfg('marketing').presentation || {}).contact_phone || '', placeholder: OO().FIRM_PHONE,
+              tip: `Jediné číslo, ktoré dávame firmám: pätička a podpis e-mailu oslovenia, prezentácia PDF a {telefon} v šablóne. Prázdne = ${OO().FIRM_PHONE}. Telefón z Fakturačných údajov ani z vizitky schránky sa firmám nepíše.` })}
             <div class="fld-full">${UI.field('p_prices', 'Ceny v prezentácii (po nemecky)', { type: 'textarea', rows: 2, value: (Danubra.cfg('marketing').presentation || {}).prices || '',
               placeholder: window.DanubraPitch ? DanubraPitch.TEXT.prices : '', tip: 'Prázdne = „Konditionen nennen wir Ihnen im Angebot…". Uveďte len ceny, za ktorými si stojíte.' })}</div>
             <div class="fld-full">${UI.field('p_references', 'Referencie v prezentácii (po nemecky)', { type: 'textarea', rows: 2, value: (Danubra.cfg('marketing').presentation || {}).references || '',

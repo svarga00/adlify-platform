@@ -109,7 +109,15 @@
     sk: { greet: 'S pozdravom', cta: 'Aktuálne pracovné ponuky v Nemecku', url: 'https://danubra.sk', web: 'danubra.sk' },
     de: { greet: 'Mit freundlichen Grüßen', cta: 'Fachkräfte anfragen – Antwort in 24 h', url: 'https://danubra.eu', web: 'danubra.eu' },
   };
-  const ADDRESS = 'Partner und Service s. r. o. · Podzámska 9468/4A, 940 71 Nové Zámky · IČO 57553921';
+  /**
+   * Riadok s firmou pod vizitkou — z Fakturačných údajov (Nastavenia), nikdy
+   * natvrdo: firma, adresa aj IČO sa menia. Bez údajov sa riadok neukáže.
+   */
+  function addressLine(s) {
+    const x = s && typeof s === 'object' ? s : {};
+    const t = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    return [t(x.name), t(x.address), x.company_id ? `IČO ${t(x.company_id)}` : ''].filter(Boolean).join(' · ');
+  }
   // Vizitka uložená ešte so starou doménou (punds.sk) sa ukáže s novou (danubra.sk).
   const novaDomena = (v) => String(v || '').replace(/(^|[./@])punds\.(sk|eu)\b/gi, (m, a, tld) => `${a}danubra.${tld.toLowerCase()}`);
   const cardOn = (mb) => !!(mb && mb.signature_card && mb.signature_card.enabled && mb.signature_card.name);
@@ -130,7 +138,7 @@
   }
 
   /** Podpis ako HTML tabuľka. @param {string} assets  adresa web/public (pre logo PNG) */
-  function sigHtml(mb = {}, assets = '') {
+  function sigHtml(mb = {}, assets = '', address = '') {
     const c = mb.signature_card || {};
     const d = SIG[c.lang === 'de' ? 'de' : 'sk'];
     const F = "'Hanken Grotesk',Arial,Helvetica,sans-serif", Hh = "'Outfit',Arial,Helvetica,sans-serif";
@@ -147,14 +155,14 @@
       + `<a href="https://${esc(web)}" style="color:#0A1B3D;font-weight:600;text-decoration:none;">${esc(web)}</a></div></td></tr></table>`
       + (c.cta === false ? '' : `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:14px;"><tr><td style="background:#F4F4F1;border-radius:10px;padding:9px 14px;">`
       + `<a href="${esc(url)}" style="font:600 13px ${F};color:#0A1B3D;text-decoration:none;"><span style="display:inline-block;width:7px;height:7px;border-radius:4px;background:#F07E22;vertical-align:1px;"></span>&nbsp; ${esc(c.cta_label || d.cta)} →</a></td></tr></table>`)
-      + `<div style="margin-top:12px;font:400 10.5px/1.5 ${F};color:#8C97AD;">${esc(ADDRESS)}</div>`;
+      + (address ? `<div style="margin-top:12px;font:400 10.5px/1.5 ${F};color:#8C97AD;">${esc(address)}</div>` : '');
   }
 
   /**
    * Telo e-mailu v HTML. Keď má schránka vizitku, textový podpis („-- \n…")
    * sa v HTML nahradí grafickým; citácia pod ním zostane.
    */
-  function bodyHtml(text, mb = {}, assets = '') {
+  function bodyHtml(text, mb = {}, assets = '', address = '') {
     const wrap = (h) => `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.55;color:#0A1B3D">${h}</div>`;
     const t = String(text || '');
     if (!cardOn(mb)) return wrap(textToHtml(t));
@@ -162,7 +170,7 @@
     const at = sig ? t.indexOf(`-- \n${sig}`) : -1;
     if (at < 0) return wrap(textToHtml(t));
     const pred = t.slice(0, at).replace(/\s+$/, ''), za = t.slice(at + 4 + sig.length);
-    return wrap(`${textToHtml(pred)}${sigHtml(mb, assets)}${za.trim() ? `<br>${textToHtml(za.replace(/^\n+/, ''))}` : ''}`);
+    return wrap(`${textToHtml(pred)}${sigHtml(mb, assets, address)}${za.trim() ? `<br>${textToHtml(za.replace(/^\n+/, ''))}` : ''}`);
   }
 
   function fmtDate(d) {
@@ -281,7 +289,7 @@
   }
 
   const API = { PRESETS, parseAddresses, emailOk, fmtAddress, normSubject, threadKey, snippet, htmlToText,
-    textToHtml, withSignature, sigOf, sigHtml, cardText, bodyHtml, replyDraft, forwardDraft, matchEntities, fromParsed, viewerDoc, hasRemoteImages, fmtDate };
+    textToHtml, withSignature, sigOf, sigHtml, cardText, addressLine, bodyHtml, replyDraft, forwardDraft, matchEntities, fromParsed, viewerDoc, hasRemoteImages, fmtDate };
   if (typeof window !== 'undefined') window.DanubraMail = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();

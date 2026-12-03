@@ -82,12 +82,20 @@ exports.handler = async (event) => {
         contentType: a.type || data.type || undefined });
     }
     const text = String(b.text || '');
+    // Riadok s firmou pod vizitkou je z Fakturačných údajov (len keď má schránka vizitku).
+    let address = '';
+    if (mb.signature_card && mb.signature_card.enabled) {
+      try {
+        const { data: cfg } = await supabase.from('danubra_settings').select('supplier').order('created_at').limit(1);
+        address = M.addressLine(cfg && cfg[0] && cfg[0].supplier);
+      } catch (e) { address = ''; }
+    }
     // Odoslanie, kópia do Odoslaných a zápis do appky sú spoločné
     // s oslovovaním firiem — app/lib/mail/server.js → sendAndStore.
     const r = await srv.sendAndStore(mb, {
       user, to, cc, bcc, subject: b.subject, text,
       // Grafický podpis schránky (vizitka) namiesto textového — M.bodyHtml.
-      html: M.bodyHtml(text, mb, `${process.env.URL || 'https://adlify-app.netlify.app'}/web/public`),
+      html: M.bodyHtml(text, mb, `${process.env.URL || 'https://adlify-app.netlify.app'}/web/public`, address),
       inReplyTo: b.in_reply_to || null, references: b.references || null, attachments,
       attachmentsMeta: attachments.map((a, i) => ({ name: a.filename, type: a.contentType, size: a.content.length,
         storage_path: (b.attachments || []).filter(x => x && x.storage_path)[i].storage_path })),

@@ -124,6 +124,24 @@ const BODY = { lead_id: 'l1', mailbox_id: 'mb1', step: 1, lang: 'de', subject: '
     ok(smtp.sent.length === 0 && sb.log.filter(l => l.op && l.op !== 'select').length === 0, 'náhľad nič neposiela ani nezapisuje');
   }
 
+  console.log('\nKontakt v prezentácii');
+  {
+    const Pack = require('../lib/marketing/outreach-pack.js');
+    const R = require('../lib/marketing/presentation.js');
+    const O = require('../lib/marketing/outreach.js');
+    const sup = O.firmSupplier({ name: 'DANUBRA s. r. o.', address: 'Ulica Jozefa Adamca 9983/24 917 01 Trnava', phone: '+421 910 523 858', email: 'info@danubra.eu' }, {});
+    ok(R.whoWeAre(sup) === 'DANUBRA s. r. o. ist ein slowakisches Unternehmen mit Sitz in Trnava.', 'veta o firme z Fakturačných údajov (firma nesie meno značky)', R.whoWeAre(sup));
+    ok(R.whoWeAre({ name: 'Partner und Service s. r. o.', address: 'Podzámska 9468/4A, 940 71 Nové Zámky' })
+      === 'DANUBRA ist eine Marke der Partner und Service s. r. o., eines slowakischen Unternehmens mit Sitz in Nové Zámky.', 'iný názov firmy: „Marke der …"');
+    ok(R.cityOf('Hlavná 1, 91701 Trnava') === 'Trnava' && R.cityOf('') === '' && /slowakisches Unternehmen\.$/.test(R.whoWeAre({})), 'mesto zo sídla; bez sídla veta bez mesta');
+    const c1 = Pack.contactOf({ email: 's.varga@punds.sk', signature_card: { phone: '+421 910 523 858' } }, { full_name: 's.varga' }, sup);
+    ok(c1.phone === '' && c1.email === 'info@danubra.eu' && c1.name === '', 'stará schránka (punds) a číslo z vizitky sa do prezentácie nedostanú', JSON.stringify(c1));
+    const c2 = Pack.contactOf({ email: 'info@danubra.eu', signature_card: { enabled: false, name: 'DANUBRA s.r.o.' } }, { full_name: 'Štefan Varga' }, sup);
+    ok(c2.name === 'Štefan Varga' && c2.email === 'info@danubra.eu', 'vypnutá vizitka: meno toho, kto píše');
+    const pdf = Pack.presentation({ lead: { name: 'Kohler GmbH' }, marketing: {}, supplier: sup, contact: c1 });
+    ok(pdf.pages === 4 && pdf.buffer.subarray(0, 5).toString() === '%PDF-', 'prezentácia sa s tým poskladá');
+  }
+
   console.log(`\n${passed} prešlo, ${failed} zlyhalo`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log(`  ✗ test spadol: ${e.stack}`); console.log('\n0 prešlo, 1 zlyhalo'); process.exit(1); });

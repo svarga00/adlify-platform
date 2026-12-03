@@ -28,15 +28,24 @@ async function context(supabase, lead) {
       : Promise.resolve({ data: null }),
   ]);
   const row0 = (cfgQ && cfgQ.data && cfgQ.data[0]) || {};
-  return { supplier: row0.supplier || {}, marketing: row0.marketing || {}, search: (sQ && sQ.data) || null };
+  // Firmám ide vždy linka pre firmy (O.firmSupplier) — v pätičke e-mailu, v {telefon} aj v prezentácii.
+  return { supplier: O.firmSupplier(row0.supplier, row0.marketing), marketing: row0.marketing || {}, search: (sQ && sQ.data) || null };
 }
 
-/** Kto firmu oslovuje — do prezentácie (meno, funkcia, telefón, e-mail). */
-function contactOf(mb = {}, member = null) {
+/**
+ * Kto firmu oslovuje — do prezentácie (meno, funkcia, e-mail). Telefón sa
+ * z vizitky neberie: firmám dávame len linku pre firmy (supplier.phone po
+ * O.firmSupplier). Schránka so starou adresou (punds) sa v prezentácii
+ * neukáže — namiesto nej e-mail firmy z Nastavení.
+ */
+function contactOf(mb = {}, member = null, supplier = null) {
   const c = (mb && mb.signature_card) || {};
+  const box = String((mb && mb.email) || '').trim();
+  const firm = String((supplier && supplier.email) || '').trim();
   return {
-    name: String(c.name || (member && (member.full_name || '')) || '').trim(),
-    role: String(c.role || '').trim(), phone: String(c.phone || '').trim(), email: String((mb && mb.email) || '').trim(),
+    // Meno z vizitky len keď je vizitka zapnutá — inak ten, kto píše.
+    name: String((c.enabled && c.name) || O.personName(member && member.full_name) || c.name || '').trim(),
+    role: String(c.role || '').trim(), phone: '', email: O.legacyBox(box) && firm ? firm : box,
   };
 }
 
@@ -54,12 +63,14 @@ function presentation({ lead, search, marketing, supplier, contact, pitch = null
 /**
  * E-mail v dizajne DANUBRA.
  * @param {Object} o { lead, search, marketing, supplier, mb (schránka), body (text z okna, aj s „-- podpis"),
- *                     subject, lang, step, unsubscribeUrl, assets, attachment: { name, pages } | null, pitch }
+ *                     subject, lang, step, unsubscribeUrl, assets, attachment: { name, pages } | null, pitch,
+ *                     sender (meno toho, kto píše — do podpisu, keď schránka žiadny nemá) }
  */
-function email({ lead, search, marketing, supplier, mb = {}, body = '', subject = '', lang = 'de', step = 1, unsubscribeUrl = '', assets = '', attachment = null, pitch = null }) {
+function email({ lead, search, marketing, supplier, mb = {}, body = '', subject = '', lang = 'de', step = 1, unsubscribeUrl = '', assets = '', attachment = null, pitch = null, sender = '' }) {
   const P = pitch || pitchFor({ lead, search, marketing, lang });
   const parts = E.splitSignature(body);
-  const signature = E.signatureOf(mb, M, parts.signature, assets);
+  // Podpis: linka pre firmy namiesto čísla z vizitky; bez podpisu schránky meno toho, kto píše.
+  const signature = E.signatureOf(mb, M, parts.signature, assets, { phone: O.firmPhone(marketing), name: O.personName(sender), lang });
   return { ...E.build({ lang, subject, body: parts.text, pitch: P, supplier, signature, replyTo: mb.email || '', unsubscribeUrl, assets, attachment, step }), pitch: P };
 }
 

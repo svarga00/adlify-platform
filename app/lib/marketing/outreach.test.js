@@ -200,6 +200,19 @@ console.log('\nPRIPOMENUTIE');
   eq(O.relDays('2026-11-13T08:00:00', new Date('2026-11-10T20:00:00')), 'o 3 dni', '„o 3 dni"');
 }
 
+console.log('\nKONTAKT PRE FIRMY');
+{
+  eq(O.FIRM_PHONE, '+421 910 523 958', 'linka pre firmy');
+  eq(O.firmPhone({}), '+421 910 523 958', 'bez nastavenia linka pre firmy');
+  eq(O.firmPhone({ presentation: { contact_phone: ' +421 911 000 111 ' } }), '+421 911 000 111', 'číslo z Nastavení oslovovania má prednosť');
+  const s = O.firmSupplier({ name: 'DANUBRA s. r. o.', phone: '+421 910 523 858', email: 'info@danubra.eu' }, {});
+  ok(s.phone === '+421 910 523 958' && s.name === 'DANUBRA s. r. o.' && s.email === 'info@danubra.eu', 'telefón z Fakturačných údajov sa firmám nedáva, ostatné ostáva');
+  ok(!O.footerText(s, 'https://x/u').includes('523 858') && O.footerText(s, 'https://x/u').includes('+421 910 523 958'), 'v pätičke e-mailu je len linka pre firmy');
+  ok(O.vars({ name: 'Firma GmbH' }, { supplier: s }).telefon === '+421 910 523 958', '{telefon} v šablóne tiež');
+  ok(O.legacyBox('s.varga@punds.sk') && O.legacyBox('info@PUNDS.eu') && !O.legacyBox('info@danubra.eu') && !O.legacyBox(''), 'schránka so starou adresou sa spozná');
+  ok(O.personName('Štefan Varga') === 'Štefan Varga' && O.personName('s.varga') === '' && O.personName('') === '', 'meno človeka áno, prihlasovacie meno nie');
+}
+
 console.log('\nČO SA SMIE POSLAŤ');
 {
   const lead = { id: 'l1', email: 'info@firma.de', status: 'new' };
@@ -211,6 +224,10 @@ console.log('\nČO SA SMIE POSLAŤ');
   ok(O.canSend({ lead, sentToday: 28 }).warns.some(w => w.code === 'near'), 'blízko limitu upozorní');
   const h = [{ status: 'sent', step: 1, sent_at: '2026-11-01T09:00:00Z', to_email: 'info@firma.de' }];
   eq(O.canSend({ lead, history: h, step: 1 }).blocks.map(b => b.code), ['dup'], 'prvý e-mail druhýkrát nie');
+  ok(O.canSend({ lead, history: h, step: 1, resend: true }).ok, '„Poslať znova" smie prvý e-mail zopakovať');
+  eq(O.canSend({ lead, step: 1, resend: true }).blocks.map(b => b.code), ['no_prev'], 'znova sa nedá poslať, čo ešte neodišlo');
+  eq(O.canSend({ lead, history: [{ ...h[0], replied_at: 'x' }], step: 1, resend: true }).blocks.map(b => b.code), ['replied'], 'po odpovedi sa znova neposiela');
+  ok(O.canSend({ lead, history: h, step: 1, resend: true, optouts: [{ email: 'info@firma.de' }] }).blocks.some(b => b.code === 'optout'), 'odhlásenej firme ani znova');
   ok(O.canSend({ lead, history: h, step: 2 }).ok, 'pripomenutie áno');
   eq(O.canSend({ lead, history: [{ ...h[0], replied_at: 'x' }], step: 2 }).blocks.map(b => b.code), ['replied'], 'po odpovedi sa nepripomína');
   eq(O.canSend({ lead, step: 2 }).blocks.map(b => b.code), ['no_prev'], 'pripomenutie bez prvého e-mailu nie');
