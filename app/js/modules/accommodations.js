@@ -55,7 +55,20 @@
       });
     },
 
+    // Záložky obrazovky: vlastná databáza ubytovaní a hľadanie nových pri stavbe (097).
+    tab: 'db',
+    setTab(t) { this.tab = t === 'hunt' ? 'hunt' : 'db'; if (window.Hunt) Hunt.openId = null; Danubra.renderRoute(); },
+    tabsHtml() {
+      if (!window.Hunt) return '';
+      return Shell.tabs([['db', 'Databáza', 'bed', this.items.length || null], ['hunt', 'Hľadanie pri stavbe', 'search', (Hunt.searches || []).length || null]],
+        this.tab, k => `Acc.setTab('${k}')`);
+    },
+
     async view(el) {
+      if (this.tab === 'hunt' && window.Hunt) {
+        if (!this.loaded) { el.innerHTML = UI.loading(); await this.load(); }
+        return Hunt.view(el, this.tabsHtml());
+      }
       Danubra.setActions(`
         <button class="btn btn-outline btn-sm" onclick="Acc.importCsv()">Import CSV</button>
         <button class="btn btn-primary btn-sm" onclick="Acc.form()">${Icon('plus')} Pridať</button>`);
@@ -68,6 +81,7 @@
       // miesto a ktoré ubytovanie práve slúži niektorej zákazke.
       el.innerHTML = Danubra.header('Ubytovania',
         `${this.items.length} v databáze · ${this.items.filter(a => a.verification_status === 'verified').length} overených · ${active} pri bežiacej zákazke`)
+        + this.tabsHtml()
         + DataList.html(this.listConfig(rows));
     },
 

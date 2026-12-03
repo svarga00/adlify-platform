@@ -150,6 +150,7 @@ function smie(member, table, write) {
 // obrazovky cez ROUTE_ALIAS). Zápis musí prejsť pre **každý** z nich.
 const FILE_MODULES = {
   'js/modules/accommodations.js': ['accommodations'],
+  'js/modules/lodging-search.js': ['accommodations'],
   'js/modules/ads.js': ['ads'],
   'js/modules/advances.js': ['costs'],
   'js/modules/bank.js': ['bank'],

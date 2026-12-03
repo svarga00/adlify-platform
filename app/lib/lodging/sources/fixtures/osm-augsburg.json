@@ -1,0 +1,16 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (vzorka pre test — tvar odpovede podľa dokumentácie, údaje vymyslené)",
+  "elements": [
+    { "type": "node", "id": 1001, "lat": 48.3712, "lon": 10.8985,
+      "tags": { "tourism": "guest_house", "name": "Monteurzimmer Lechhausen", "addr:street": "Neuburger Straße", "addr:housenumber": "12a",
+        "addr:postcode": "86167", "addr:city": "Augsburg", "phone": "+49 821 555 0101", "email": "info@lechhausen.example", "website": "https://lechhausen.example", "beds": "8" } },
+    { "type": "way", "id": 2002, "center": { "lat": 48.3601, "lon": 10.9052 },
+      "tags": { "tourism": "hotel", "name": "Hotel am Rathaus", "addr:street": "Am Hinteren Perlachberg", "addr:housenumber": "1",
+        "addr:postcode": "86150", "addr:city": "Augsburg", "contact:phone": "0821 555 0202", "stars": "3" } },
+    { "type": "node", "id": 1003, "lat": 48.4011, "lon": 10.8703,
+      "tags": { "tourism": "apartment", "name": "Ferienwohnung Gersthofen", "addr:postcode": "86368", "addr:city": "Gersthofen" } },
+    { "type": "node", "id": 1004, "lat": 48.3555, "lon": 10.8811, "tags": { "tourism": "hostel" } },
+    { "type": "node", "id": 1005, "lat": 48.3700, "lon": 10.8990, "tags": { "amenity": "restaurant", "name": "Gasthaus ohne Betten" } }
+  ]
+}

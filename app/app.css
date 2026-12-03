@@ -6612,3 +6612,26 @@ details[open] > :not(summary), .js-body, .dl-panel, .dl-cols { animation: fadeUp
 .su-none { margin: 0; font-size: 13.5px; color: var(--ink-mute); }
 .su-list .sc-more > .su-row { margin-top: 6px; }
 @media (max-width: 860px) { .su { grid-template-columns: 1fr; } }
+
+/* ── 21. Hľadanie ubytovania pri stavbe (097) ───────────────────────────── */
+.hunt-top { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.hunt-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 24px; margin: 0 0 12px; }
+.modal-body .hunt-facts { margin: 0 0 6px; }
+.hunt-fact { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hunt-fact > span { font-size: 12px; color: var(--ink-mute); }
+.hunt-fact > b { font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.hunt-fact > b a { color: var(--brand); }
+.hunt-prog { margin: 0 0 12px; }
+.hunt-prog-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.hunt-src { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.hunt-step { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-mute); margin-left: auto; }
+.hunt-flag { display: inline-block; margin: 0 4px 0 0; padding: 1px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.hunt-flag-amber { background: #FFF1DC; color: #8A4B00; }
+.hunt-flag-gray { background: var(--bg, #F3F4F7); color: var(--ink-mute); }
+.hunt-why { margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.hunt-why li { list-style: none; }
+@media (max-width: 760px) {
+  .hunt-facts { grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .hunt-step { margin-left: 0; width: 100%; }
+}
+.dl-title small:has(> .hunt-flag) { white-space: normal; overflow: visible; display: flex; flex-wrap: wrap; gap: 3px 0; }
