@@ -25,7 +25,7 @@ class HuntError extends Error {
 
 const MAX_RESULTS = 120;
 const MAX_GEOCODE = 30;
-const msg = (e) => String((e && e.message) || e || 'Neznáma chyba').slice(0, 300);
+const msg = (e) => String((e && e.message) || e || 'Neznáma chyba').slice(0, 600);
 const hasPoint = (p) => p && p.lat != null && p.lng != null && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
 
 /** Adresa ubytovania na dohľadanie súradníc. */

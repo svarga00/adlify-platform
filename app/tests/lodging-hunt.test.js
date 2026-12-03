@@ -40,6 +40,7 @@ global.setTimeout = (fn, ms, ...a) => realTimeout(fn, Math.min(ms || 0, 1), ...a
 const ROOT = path.join(__dirname, '..', '..');
 const fn = require(path.join(ROOT, 'netlify', 'functions', 'danubra-lodging-hunt-background.js')).handler;
 const OSM = JSON.parse(fs.readFileSync(path.join(ROOT, 'app', 'lib', 'lodging', 'sources', 'fixtures', 'osm-augsburg.json'), 'utf8'));
+const NOM = JSON.parse(fs.readFileSync(path.join(ROOT, 'app', 'lib', 'lodging', 'sources', 'fixtures', 'nominatim-hotel.json'), 'utf8'));
 
 const net = { calls: [], overpass: 'ok', nominatim: 'ok', osrm: 'ok' };
 global.fetch = async (url, o = {}) => {
@@ -47,6 +48,8 @@ global.fetch = async (url, o = {}) => {
   net.calls.push(u);
   const json = (j, status = 200) => ({ ok: status < 400, status, json: async () => j });
   if (u.includes('nominatim.openstreetmap.org')) {
+    // Záložné hľadanie ubytovania (q=[hotel] v obdĺžniku) — iné než hľadanie adresy.
+    if (/q=%5B/.test(u)) return net.overpass === 'fallback' ? json(NOM) : json({}, 503);
     if (net.nominatim === 'none' || /Xyzabc/.test(decodeURIComponent(u))) return json([]);
     return json([{ lat: '48.3705', lon: '10.8978', display_name: 'Augsburg, Bayern, Deutschland' }]);
   }
@@ -116,8 +119,15 @@ const S1 = (sb) => sb.db.danubra_accommodation_searches[0];
   {
     const sb = reset(); net.overpass = 'down'; await call('admin');
     const s = S1(sb);
-    ok(s.status === 'done' && /Mapa ubytovaní neodpovedá/.test(s.source_errors.osm || '') && sb.db.danubra_accommodation_results.length === 0,
-      'výpadok zdroja: stav done s chybou v source_errors, nie pád', JSON.stringify(s));
+    ok(s.status === 'done' && /Mapa ubytovaní teraz neodpovedá/.test(s.source_errors.osm || '') && /overpass-api\.de: chyba 504/.test(s.source_errors.osm)
+      && sb.db.danubra_accommodation_results.length === 0, 'výpadok zdroja: stav done s chybou v source_errors (aj s menami serverov), nie pád', JSON.stringify(s));
+    ok(sb.db.danubra_accommodation_source_cache.length === 0, 'chyba zdroja sa do cache nezapíše — ďalšie hľadanie to skúsi znova');
+  }
+  {
+    const sb = reset(); net.overpass = 'fallback'; await call('admin');
+    const s = S1(sb), rows = sb.db.danubra_accommodation_results;
+    ok(s.status === 'done' && JSON.stringify(s.source_errors) === '{}' && rows.length === 2 && rows.every(r => r.drive_min != null),
+      'preťažený Overpass: výsledky prídu zo zálohy (Nominatim), s cestou na stavbu', JSON.stringify([s.source_errors, rows.length]));
   }
   {
     const sb = reset(); net.osrm = 'down'; await call('admin');

@@ -85,7 +85,8 @@ exports.handler = async (event) => {
       deps: {
         geocode: geocoder(),
         matrix: (site, points) => routing.matrix(site, points),
-        client: () => Client.create({ fetch }),
+        // Limity sú pre všetky zdroje rovnaké; zdroj si smie povedať vlastný počet pokusov (OSM).
+        client: (sid) => Client.create({ fetch, limits: { ...S.LIMITS, ...((Sources.CONNECTORS[sid] || {}).limits || {}) } }),
         cacheGet: async (source, key) => {
           const { data } = await supabase.from('danubra_accommodation_source_cache').select('listings,fetched_at')
             .eq('source', source).eq('cache_key', key).maybeSingle();
@@ -110,5 +111,6 @@ exports.handler = async (event) => {
   } catch (e) {
     await supabase.from(T).update({ status: 'failed', finished_at: new Date().toISOString(),
       error: String((e && e.message) || e).slice(0, 500) }).eq('id', id);
+    console.error('lodging-hunt', id, e);
   }
 };

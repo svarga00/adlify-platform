@@ -1,0 +1,12 @@
+[
+  { "place_id": 1, "osm_type": "node", "osm_id": 5001, "lat": "48.3712", "lon": "10.8985", "category": "tourism", "type": "hotel",
+    "name": "Hotel Lechpark", "display_name": "Hotel Lechpark, Neuburger Straße, Augsburg, Bayern, Deutschland",
+    "address": { "road": "Neuburger Straße", "house_number": "40", "postcode": "86167", "city": "Augsburg" },
+    "extratags": { "phone": "+49 821 555 0303", "website": "https://lechpark.example", "beds": "40" } },
+  { "place_id": 2, "osm_type": "way", "osm_id": 6002, "lat": "48.3601", "lon": "10.9052", "category": "tourism", "type": "guest_house",
+    "name": "Pension Monteurzimmer Süd", "address": { "road": "Haunstetter Straße", "postcode": "86161", "town": "Augsburg" },
+    "extratags": { "contact:phone": "0821 555 0404", "contact:email": "info@sued.example" } },
+  { "place_id": 3, "osm_type": "node", "osm_id": 5003, "lat": "48.3700", "lon": "10.8990", "category": "amenity", "type": "restaurant", "name": "Gasthaus ohne Betten" },
+  { "place_id": 4, "osm_type": "node", "osm_id": 5004, "lat": "48.3690", "lon": "10.8970", "category": "tourism", "type": "hotel", "name": "" },
+  { "place_id": 5, "osm_type": "node", "osm_id": 5005, "lat": "48.1372", "lon": "11.5756", "category": "tourism", "type": "hotel", "name": "Hotel München (mimo okruhu)" }
+]
