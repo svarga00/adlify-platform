@@ -93,7 +93,7 @@
       if (!off.length) return '';
       const link = (s) => (s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label)}</a>` : esc(s.label));
       return `<div class="notebox" style="margin:0 0 12px;">${Icon('info', 14)} Hľadá sa v: <b>${all.filter(s => s.active).map(s => esc(s.label)).join(', ')}</b> (bez cien).
-        Portály ${off.map(link).join(', ')} si treba otvoriť ručne — automatické čítanie ich podmienky zakazujú.${UI.tip('Podmienky všetkých štyroch portálov zakazujú crawlery a scrapery bez písomného súhlasu prevádzkovateľa. Bežné prezeranie v prehliadači zakázané nie je. Čo presne hovoria, je v docs/accommodation-sources.md.')}</div>`;
+        Ceny z portálov (${off.map(link).join(', ')}, Booking, Airbnb) uvidíte jedným klikom v detaile hľadania — appka ich sama čítať nesmie.${UI.tip('Podmienky všetkých štyroch portálov zakazujú crawlery a scrapery bez písomného súhlasu prevádzkovateľa. Bežné prezeranie v prehliadači zakázané nie je. Čo presne hovoria, je v docs/accommodation-sources.md.')}</div>`;
     },
 
     listConfig() {
@@ -283,6 +283,33 @@
       else this.watch();
     },
 
+    /**
+     * Portály s cenami: odkaz s vyplneným mestom, termínom a počtom osôb.
+     * Portál sa otvorí v okne vedľa appky — vložiť ho priamo do appky jeho
+     * prevádzkovateľ nedovoľuje (prehliadač by ukázal prázdny rám).
+     */
+    portalsHtml(s) {
+      const links = SRC().portalLinks(s);
+      if (!links.length) return '';
+      return `<div class="card card-pad hunt-portals">
+        <div class="hunt-portals-h"><b>Ceny na portáloch</b><span>Otvorí sa v okne vedľa appky${UI.tip('Portály nedovoľujú, aby ich appka čítala sama ani aby sa zobrazili vo vnútri inej stránky. Preto sa otvoria Vám — v jednom okne vedľa appky, s vyplneným hľadaním. Ďalší klik to isté okno len prepne na iný portál.')}</span></div>
+        <div class="hunt-portals-b">${links.map(l => `<a class="btn btn-outline btn-sm" href="${esc(l.url)}" target="danubra-portal" rel="noopener"
+          title="Vyplní sa: ${esc(l.fills)}" onclick="return Hunt.openPortal(event, this.href)">${Icon('external', 13)} ${esc(l.label)}</a>`).join('')}</div>
+      </div>`;
+    },
+    /** Otvorí portál v jednom okne na pravej polovici obrazovky; na mobile v novej karte. */
+    openPortal(ev, url) {
+      if (window.innerWidth < 900 || !window.screen) return true;       // mobil: bežný odkaz
+      const sw = screen.availWidth || 1440, sh = screen.availHeight || 900;
+      const w = Math.max(520, Math.min(1000, Math.round(sw / 2))), h = sh;
+      const left = (screen.availLeft || 0) + sw - w, top = screen.availTop || 0;
+      const win = window.open(url, 'danubra-portal', `popup=yes,width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
+      if (!win) return true;                                             // prehliadač okno zablokoval — otvorí sa ako odkaz
+      try { win.focus(); } catch (e) { /* nevadí */ }
+      if (ev) ev.preventDefault();
+      return false;
+    },
+
     progressHtml(s) {
       const p = s.progress || {}, err = s.source_errors || {};
       const ids = SRC().pick(s.sources);
@@ -325,6 +352,7 @@
           ${req.length ? fact('Požiadavky', esc(req.join(', '))) : ''}
           ${sub ? fact('Zákazka', Danubra.link('subcontract', sub.id, sub.title, { inline: true })) : ''}
         </div>`
+        + this.portalsHtml(s)
         + this.progressHtml(s)
         + (this.busy(s) ? `<div class="empty is-loading" style="padding:32px 0;">${Icon('search', 22)}<div>Hľadám ubytovanie v okolí stavby…</div></div>`
           : s.status === 'done' ? DataList.html(this.resultsConfig(s)) + this.creditHtml() : '');

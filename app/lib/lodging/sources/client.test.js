@@ -61,6 +61,24 @@ function ok(c, msg, d) { if (c) { passed++; console.log(`  ✓ ${msg}`); } else 
   eq([S.sourceOfUrl('https://www.monteurzimmer.de/de/zimmer/1'), S.sourceOfUrl('https://mein-monteurzimmer.de/x'), S.sourceOfUrl('https://www.kleinanzeigen.de/s-anzeige/1'), S.sourceOfUrl('https://pension-lech.de/')],
     ['monteurzimmer', 'mein-monteurzimmer', 'kleinanzeigen', 'web'], 'ručne vložený odkaz sa označí menom portálu');
 
+  console.log('\nOdkazy na portály');
+  {
+    const q = { site_label: 'Papenburg, Landkreis Emsland', site_address: 'Papenburg', date_from: '2026-12-06', date_to: '2026-12-13', persons: 3, radius_km: 30 };
+    const L = Object.fromEntries(S.portalLinks(q).map(l => [l.id, l.url]));
+    eq(L.monteurzimmer, 'https://www.monteurzimmer.de/de/search?input=Papenburg', 'monteurzimmer.de: hľadanie mesta');
+    eq(L['mein-monteurzimmer'], 'https://mein-monteurzimmer.de/monteurzimmer-suchen?input=Papenburg', 'mein-monteurzimmer.de: hľadanie mesta');
+    eq(L.kleinanzeigen, 'https://www.kleinanzeigen.de/s-suchanfrage.html?keywords=monteurzimmer&locationStr=Papenburg&radius=30', 'kleinanzeigen.de: Monteurzimmer, mesto a okruh');
+    eq(L.booking, 'https://www.booking.com/searchresults.de.html?ss=Papenburg&group_adults=3&no_rooms=1&order=price&checkin=2026-12-06&checkout=2026-12-13', 'Booking: mesto, termín a počet osôb');
+    eq(L.airbnb, 'https://www.airbnb.de/s/Papenburg/homes?adults=3&checkin=2026-12-06&checkout=2026-12-13', 'Airbnb: mesto, termín a počet osôb');
+    eq(L.pension, 'https://www.pension.de/', 'pension.de: úvodná stránka (hľadanie podľa názvu mesta nemá)');
+    eq([S.cityOf({ site_address: 'Gögginger Str. 10, 86159 Augsburg' }), S.cityOf({ site_address: 'Frankfurt am Main' }), S.cityOf({ site_label: '86159, Bayern', site_address: 'Hauptstr. 5, Ulm' }), S.cityOf({})],
+      ['Augsburg', 'Frankfurt am Main', 'Ulm', ''], 'mesto z nájdeného miesta, z PSČ alebo z konca adresy');
+    ok(S.portalLinks({ site_address: 'Frankfurt am Main', persons: 2, radius_km: 25 }).find(l => l.id === 'monteurzimmer').url.endsWith('input=Frankfurt%20am%20Main')
+      && /radius=30/.test(S.portalLinks({ site_address: 'Ulm', radius_km: 25 }).find(l => l.id === 'kleinanzeigen').url), 'medzery v názve mesta; okruh sa zaokrúhli na ten, ktorý portál pozná');
+    eq(S.portalLinks({}), [], 'bez mesta žiadne odkazy');
+    ok(S.portalLinks(q).every(l => /^https:\/\//.test(l.url) && l.fills), 'každý odkaz je https a hovorí, čo sa vyplní');
+  }
+
   console.log(`\n${passed} prešlo, ${failed} zlyhalo`);
   process.exit(failed ? 1 : 0);
 })();
