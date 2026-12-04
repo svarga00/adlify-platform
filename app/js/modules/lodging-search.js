@@ -20,8 +20,10 @@
   const NZ = () => window.DanubraLodgingNormalize;
   const SRC = () => window.DanubraLodgingSources;
   const ST = { queued: ['Čaká', 'gray'], running: ['Hľadá sa', 'blue'], done: ['Hotové', 'green'], failed: ['Nepodarilo sa', 'red'] };
-  const STEP = { site: 'Hľadám stavbu na mape', sources: 'Prechádzam zdroje', normalize: 'Zjednocujem výsledky a ceny', routes: 'Počítam cestu na stavbu', done: 'Hotovo' };
+  const STEP = { site: 'Hľadám stavbu na mape', sources: 'Prechádzam zdroje', normalize: 'Zjednocujem výsledky a ceny', routes: 'Počítam cestu na stavbu', images: 'Načítavam obrázky z webov ubytovaní', done: 'Hotovo' };
   const esc = (s) => UI.esc(s == null ? '' : s);
+  const UNITS = [['person_night', 'za osobu a noc'], ['room_night', 'za izbu a noc'], ['unit_night', 'za byt / dom a noc'], ['person_week', 'za osobu a týždeň'],
+    ['unit_week', 'za byt / dom a týždeň'], ['person_month', 'za osobu a mesiac'], ['unit_month', 'za byt / dom a mesiac']];
 
   const Hunt = {
     searches: [], counts: new Map(), free: new Map(), heads: new Map(), subs: [], results: [], inquiries: [],
@@ -308,6 +310,7 @@
       const req = Object.keys(s.requirements || {}).filter(k => s.requirements[k]).map(k => (NZ().REQUIREMENTS.find(r => r[0] === k) || [k, k])[1]);
       const fact = (k, v) => `<div class="hunt-fact"><span>${esc(k)}</span><b>${v}</b></div>`;
       Danubra.setActions(`<button class="btn btn-outline btn-sm" onclick="Hunt.again('${s.id}')">${Icon('repeat', 14)} Hľadať znova</button>
+        <button class="btn btn-outline btn-sm" onclick="Hunt.addForm('${s.id}')">${Icon('plus', 14)} Pridať ponuku ručne</button>
         <button class="btn btn-primary btn-sm" onclick="Hunt.form()">${Icon('search', 14)} Nové hľadanie</button>`);
       el.innerHTML = Danubra.header('Ubytovania', `Hľadanie ubytovania · ${esc(s.site_address)}`)
         + tabs
@@ -331,6 +334,16 @@
     creditHtml() {
       return `<p class="card-note" style="margin-top:10px;">Inzerát neznamená voľné miesto — to povie až majiteľ. Údaje z mapy: © prispievatelia
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Adresy a kontakty ubytovaní sú interné, neposielajte ich pracovníkom ani odberateľovi.</p>`;
+    },
+
+    /** Adresa obrázka, len https (zobrazuje sa z pôvodného webu, nekopíruje sa). */
+    imgOf(r) { return /^https:\/\/\S+$/i.test(String((r && r.image_url) || '')) ? r.image_url : ''; },
+    /** Malý náhľad do riadku; bez obrázka ikona postele. */
+    thumb(r) {
+      const img = this.imgOf(r);
+      return `<span class="hunt-thumb${img ? '' : ' is-empty'}">${img
+        ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('is-empty');this.replaceWith(Object.assign(document.createElement('span'),{className:'hunt-thumb-x'}))">`
+        : ''}${Icon('bed', 18)}</span>`;
     },
 
     inquiryOf(resultId) {
@@ -361,7 +374,9 @@
         rowActions: [{ ico: 'chevron', label: 'Otvoriť ubytovanie', run: (r) => Hunt.result(r.id) }],
         columns: [
           { key: 'nazov', label: 'Ubytovanie', width: 'minmax(190px, 2fr)', mobile: 'title',
-            render: (r) => `<span class="dl-title"><b>${esc(r.title)}</b><small>${this.flagsHtml(r) || esc(r.address || '')}</small></span>`, sortValue: (r) => r.title },
+            render: (r) => `<span class="hunt-row">${this.thumb(r)}<span class="dl-title"><b>${esc(r.title)}</b><small>${
+              r.added_manually ? '<span class="hunt-flag hunt-flag-blue" title="Ponuku zapísal človek ručne, nenašlo ju automatické hľadanie.">pridané ručne</span>' : ''}${
+              this.flagsHtml(r) || (r.added_manually ? '' : esc(r.address || ''))}</small></span></span>`, sortValue: (r) => r.title },
           { key: 'mesto', label: 'Mesto', width: 'minmax(100px, 1fr)', render: (r) => esc([r.postal_code, r.city].filter(Boolean).join(' ')), sortValue: (r) => r.city },
           { key: 'cena', label: 'Cena / os. / noc', width: '128px', align: 'right', mobileLabel: 'os./noc',
             tip: 'Vždy v eurách za jednu osobu a jednu noc. „prepočítané" = inzerát uvádzal cenu za izbu, byt, týždeň alebo mesiac.',
@@ -388,6 +403,7 @@
           { key: 'ok', type: 'toggle', label: 'Bez výhrad', test: (r) => !(r.flags || []).some(f => ['partial_capacity', 'min_stay', 'over_budget', 'too_far', 'missing_requirements'].includes(f)),
             hint: 'Skryje ponuky s čiastočnou kapacitou, dlhším min. pobytom, nad rozpočet, s dlhým dojazdom alebo bez požadovaného vybavenia.' },
           { key: 'cena', type: 'toggle', label: 'S cenou', test: (r) => r.price_pppn != null },
+          { key: 'foto', type: 'toggle', label: 'S obrázkom', test: (r) => !!this.imgOf(r) },
         ],
         sort: { key: 'min', dir: 1 },
         empty: Object.keys(s.source_errors || {}).some(k => k !== 'routing')
@@ -399,6 +415,105 @@
       };
     },
 
+    // ── Ručné pridanie ponuky ───────────────────────────────────────────────
+    // Portály (monteurzimmer.de, pension.de, mein-monteurzimmer.de,
+    // kleinanzeigen.de) automatické čítanie zakazujú. Človek si ich otvorí
+    // v prehliadači sám a ponuku, ktorú chce, zapíše sem — appka dopočíta
+    // cenu na osobu a noc a cestu na stavbu.
+    addForm(searchId) {
+      const s = this.search(searchId);
+      if (!s) return;
+      const portals = SRC().SOURCES.filter(x => x.forbidden && x.url);
+      UI.modal('Pridať ponuku ručne', `
+        <form id="hunt-add" autocomplete="off" onsubmit="event.preventDefault();Hunt.saveManual('${s.id}')">
+          <div class="notebox" style="margin:0 0 12px;">Otvorte si portál v novom okne, nájdite ponuku a prepíšte sem to podstatné:
+            ${portals.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.label)}</a>`).join(' · ')}</div>
+          <div class="form-grid">
+            <div class="fld-full">${UI.field('url', 'Odkaz na inzerát', { type: 'url', placeholder: 'https://…', tip: 'Adresa stránky s ponukou. V tabuľke bude ako odkaz na originál.' })}</div>
+            <div class="fld-full">${UI.field('title', 'Názov ubytovania', { required: true })}</div>
+            <div class="fld-full">${UI.field('address', 'Ulica a číslo', { placeholder: 'napr. Hauptstraße 12', tip: 'S adresou sa dopočíta vzdialenosť a dojazd na stavbu. Stačí aj len PSČ a mesto.' })}</div>
+            ${UI.field('postal_code', 'PSČ', {})}
+            ${UI.field('city', 'Mesto', {})}
+            ${UI.field('price', 'Cena (€)', { placeholder: 'napr. 18,50', tip: 'Tak, ako je v inzeráte. Bez ceny ostane „na dopyt".' })}
+            ${UI.field('price_unit', 'Cena je', { value: 'person_night', add: false, options: UNITS, tip: 'Cena za izbu, byt, týždeň alebo mesiac sa prepočíta na osobu a noc a označí „prepočítané".' })}
+            ${UI.field('capacity', 'Lôžok', { type: 'number' })}
+            ${UI.field('min_stay_nights', 'Min. pobyt (nocí)', { type: 'number' })}
+            ${UI.field('contact_name', 'Kontakt — meno', {})}
+            ${UI.field('phone', 'Telefón', {})}
+            ${UI.field('mobile', 'Mobil', {})}
+            ${UI.field('email', 'E-mail', { type: 'email' })}
+            <div class="fld-full">${UI.field('image_url', 'Adresa obrázka', { type: 'url', placeholder: 'https://… (nepovinné)',
+              tip: 'Na stránke inzerátu kliknite na fotku pravým tlačidlom → „Kopírovať adresu obrázka". Obrázok sa neukladá, len sa zobrazí z pôvodnej adresy.' })}</div>
+          </div>
+          <div class="btn-row" style="flex-wrap:wrap;gap:4px 16px;">
+            ${UI.field('has_whatsapp', 'Má WhatsApp', { type: 'checkbox', value: false })}
+            ${NZ().REQUIREMENTS.map(([k, l]) => UI.field(`am_${k}`, l, { type: 'checkbox', value: false })).join('')}
+          </div>
+          <p class="card-note">Zaškrtnite len to, čo inzerát naozaj uvádza. Voľný termín potvrdí až majiteľ.</p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" onclick="UI.closeModal()">Zrušiť</button>
+            <button type="submit" class="btn btn-primary" id="hunt-add-go">${Icon('check', 14)} Pridať</button>
+          </div>
+        </form>`, { wide: true });
+    },
+
+    /** Formulár ručnej ponuky → RawListing (ako z konektora); chyby ako vety. */
+    manualListing(d) {
+      const t = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+      const errs = [];
+      const url = t(d.url), img = t(d.image_url);
+      if (t(d.title).length < 2) errs.push('Napíšte názov ubytovania.');
+      if (url && !/^https?:\/\/\S+\.\S+/i.test(url)) errs.push('Odkaz na inzerát má začínať https://');
+      if (img && !/^https:\/\/\S+\.\S+/i.test(img)) errs.push('Adresa obrázka má začínať https://');
+      let price = null;
+      if (t(d.price)) {
+        try { const c = Money.toCents(d.price); if (c > 0) price = Money.toNumeric(c); else errs.push('Cena musí byť kladná suma.'); }
+        catch (e) { errs.push('Cena nie je platná suma.'); }
+      }
+      const unit = UNITS.find(u => u[0] === d.price_unit) || UNITS[0];
+      const int = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : null; };
+      return { errs, listing: {
+        source: url ? SRC().sourceOfUrl(url) : 'web', url: url || null, title: t(d.title), address: t(d.address) || null, postal_code: t(d.postal_code) || null,
+        city: t(d.city) || null, price, price_unit: price ? unit[0] : null, price_raw: price ? `${String(price).replace('.', ',')} € ${unit[1]}` : null,
+        capacity: int(d.capacity), min_stay_nights: int(d.min_stay_nights),
+        amenities: Object.fromEntries(NZ().REQUIREMENTS.filter(([k]) => d[`am_${k}`]).map(([k]) => [k, true])),
+        contact_name: t(d.contact_name) || null, phone: t(d.phone) || null, mobile: t(d.mobile) || null, email: t(d.email) || null,
+        has_whatsapp: !!d.has_whatsapp, image_url: img || null } };
+    },
+
+    async saveManual(searchId) {
+      const f = document.getElementById('hunt-add'), s = this.search(searchId);
+      if (!f || !s) return;
+      const { listing, errs } = this.manualListing(UI.formData(f));
+      if (errs.length) return UI.toast(errs[0], 'err');
+      const go = document.getElementById('hunt-add-go');
+      if (go) { go.disabled = true; go.textContent = 'Počítam cestu na stavbu…'; }
+      let row = NZ().toResult(listing, s);
+      // Cesta na stavbu: existujúca funkcia (adresa → mapa → trasa autom).
+      const from = [listing.address, [listing.postal_code, listing.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      let route = null;
+      if (from) {
+        try {
+          const res = await fetch('/.netlify/functions/danubra-route', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ from, to: s.site_address, toPlace: s.site_lat != null && s.site_lng != null ? { lat: s.site_lat, lng: s.site_lng, label: s.site_label || s.site_address } : null }) });
+          const j = await res.json();
+          if (j && j.from && Number.isFinite(Number(j.from.lat))) { row.lat = Number(j.from.lat); row.lng = Number(j.from.lng); }
+          if (j && Number.isFinite(Number(j.km)) && Number.isFinite(Number(j.minutes))) route = { km: Number(j.km), minutes: Number(j.minutes) };
+        } catch (e) { route = null; }
+      }
+      row = NZ().withRoute(row, route, s);
+      const { data, error } = await DB.insert('accommodation_results', { ...row, search_id: s.id, added_manually: true });
+      if (error || !data) {
+        if (go && document.body.contains(go)) { go.disabled = false; go.innerHTML = `${Icon('check', 14)} Pridať`; }
+        return UI.toast(`Ponuku sa nepodarilo uložiť: ${(error && error.message) || 'neznáma chyba'}`, 'err');
+      }
+      this.results.push(data);
+      this.counts.set(s.id, this.results.length);
+      UI.closeModal();
+      UI.toast(route ? `Pridané — ${String(row.distance_km).replace('.', ',')} km, ${row.drive_min} min na stavbu` : 'Pridané — vzdialenosť sa nepodarilo dopočítať', 'ok');
+      Danubra.renderRoute();
+    },
+
     /** Panel jedného výsledku: kontakt, adresa, odkazy, prečo je označený. */
     result(id) {
       const r = this.results.find(x => x.id === id);
@@ -408,7 +523,11 @@
       const tel = (p) => (p ? `<a href="tel:${esc(String(p).replace(/[^\d+]/g, ''))}">${esc(p)}</a>` : '');
       const am = Object.entries(r.amenities || {}).map(([k, v]) => `${(NZ().REQUIREMENTS.find(x => x[0] === k) || [k, k])[1]}: ${v ? 'áno' : 'nie'}`);
       const flags = (r.flags || []).filter(f => NZ().FLAGS[f]).map(f => `<li><b>${esc(NZ().FLAGS[f][0])}</b> — ${esc(NZ().FLAGS[f][2])}</li>`).join('');
+      const img = this.imgOf(r);
+      const own = (r.source_links || []).find(l => l && l.source === 'web') || (r.source_links || [])[0];
       UI.modal(r.title, `
+        ${img ? `<a class="hunt-photo" href="${esc((own && own.url) || img)}" target="_blank" rel="noopener noreferrer"><img src="${esc(img)}" alt="Obrázok ubytovania ${esc(r.title)}" loading="lazy" referrerpolicy="no-referrer"
+          onerror="this.parentNode.remove()"></a><p class="card-note" style="margin:6px 0 12px;">Obrázok ${r.added_manually ? 'vložený pri ručnom pridaní' : 'z vlastného webu ubytovania'} — zobrazuje sa z pôvodnej adresy, neukladáme ho.</p>` : ''}
         <div class="hunt-facts">
           ${row('Adresa', esc([r.address, [r.postal_code, r.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')))}
           ${row('Cena', r.price_pppn == null ? 'na dopyt' : `${UI.money(r.price_pppn)} za osobu a noc${r.price_is_derived ? ' (prepočítané)' : ''}`)}

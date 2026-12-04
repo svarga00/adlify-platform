@@ -51,6 +51,13 @@ const Q = { persons: 4, date_from: '2027-01-18', date_to: '2027-02-01', max_pric
   eq(NZ.toResult({ title: 'P', price: 20 }, Q).flags.includes('over_budget'), false, 'presne na hranici rozpočtu nie je nad rozpočet');
 }
 
+console.log('\nObrázok');
+{
+  eq(NZ.toResult({ title: 'P', image_url: ' https://x.example/a.jpg ' }, Q).image_url, 'https://x.example/a.jpg', 'adresa obrázka (https) sa uloží');
+  eq([NZ.toResult({ title: 'P', image_url: 'http://x.example/a.jpg' }, Q).image_url, NZ.toResult({ title: 'P', image_url: 'javascript:alert(1)' }, Q).image_url, NZ.toResult({ title: 'P' }, Q).image_url],
+    [null, null, null], 'nezabezpečená alebo neplatná adresa sa neuloží');
+}
+
 console.log('\nVzdialenosť');
 {
   const r = NZ.toResult({ title: 'P', lat: 48.37, lng: 10.89 }, { ...Q, requirements: {} });

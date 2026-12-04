@@ -19,7 +19,7 @@
 //     price ('18,50' | 18.5 | null), price_unit (UNITS), price_raw (text z inzerátu),
 //     capacity (lôžka), min_stay_nights,
 //     amenities { separate_beds, kitchen, wifi, van_parking, washing_machine: true | false },
-//     contact_name, phone, mobile, email, has_whatsapp, website }
+//     contact_name, phone, mobile, email, has_whatsapp, website, image_url }
 //
 // Testy: node app/lib/lodging/normalize.test.js
 // ============================================================================
@@ -189,6 +189,7 @@
       contact_name: clean(l.contact_name).slice(0, 120) || null, phone: clean(l.phone).slice(0, 40) || null,
       mobile: clean(l.mobile).slice(0, 40) || null, email: clean(l.email).toLowerCase().slice(0, 160) || null,
       has_whatsapp: !!l.has_whatsapp, source_links: (l.source_links || linksOf(l)).slice(0, 12),
+      image_url: /^https:\/\/\S+$/i.test(clean(l.image_url)) ? clean(l.image_url).slice(0, 600) : null,
       distance_km: null, drive_min: null, flags,
     };
   }

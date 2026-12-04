@@ -10,6 +10,8 @@
 //   3. zlúčenie duplicít, cena na osobu a noc, príznaky (normalize.js)
 //   4. ubytovania bez súradníc sa dohľadajú podľa adresy (najviac 30)
 //   5. cesta z každého ubytovania na stavbu jedným maticovým volaním
+//   6. náhľadový obrázok z VLASTNÉHO webu ubytovania (najbližších 24);
+//      obrázok sa nekopíruje, ukladá sa len jeho adresa
 //
 // Inzerát nikdy neznamená „voľné" — to vzniká až po odpovedi majiteľa.
 //
@@ -25,8 +27,16 @@ class HuntError extends Error {
 
 const MAX_RESULTS = 120;
 const MAX_GEOCODE = 30;
+const MAX_IMAGES = 24;      // najbližších ubytovaní s vlastným webom
+const IMAGE_PARALLEL = 4;
 const msg = (e) => String((e && e.message) || e || 'Neznáma chyba').slice(0, 600);
 const hasPoint = (p) => p && p.lat != null && p.lng != null && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng));
+
+/** Odkaz na vlastný web ubytovania (nie portál, nie mapa), ak ho výsledok má. */
+function ownLink(r) {
+  const l = (r.source_links || []).find(x => x && x.source === 'web' && S.ownSite(x.url));
+  return l ? l.url : null;
+}
 
 /** Adresa ubytovania na dohľadanie súradníc. */
 function addressOf(l) {
@@ -43,6 +53,7 @@ function addressOf(l) {
  *     matrix(site, points) → [{ km, minutes } | null],
  *     client(sourceId) → klient zdroja (sources/client.js),
  *     cacheGet(sourceId, key) → RawListing[] | null,  cacheSet(sourceId, key, listings),
+ *     preview(url) → { image } | null  náhľad z vlastného webu ubytovania (nepovinné),
  *     progress(obj)  priebeh pre appku (nepovinné) } }
  * @returns {{ site, results, source_errors, progress }}
  * @throws HuntError('site_not_found') keď sa nenájde adresa stavby
@@ -107,8 +118,27 @@ async function run({ search, connectors = [], deps = {} }) {
   const results = rows.map((r, i) => NZ.withRoute(r, routes[i] || null, q))
     .sort((a, b) => (a.drive_min ?? 1e9) - (b.drive_min ?? 1e9) || String(a.title).localeCompare(String(b.title), 'de'));
 
+  // 6. Náhľadové obrázky — len z vlastného webu ubytovania, nikdy z portálu.
+  if (deps.preview) {
+    const todo = results.filter(r => !r.image_url && ownLink(r)).slice(0, MAX_IMAGES);
+    if (todo.length) {
+      await tell({ step: 'images' });
+      let at = 0, found = 0;
+      await Promise.all(Array.from({ length: Math.min(IMAGE_PARALLEL, todo.length) }, async () => {
+        while (at < todo.length) {
+          const r = todo[at++];
+          try {
+            const p = await deps.preview(ownLink(r));
+            if (p && /^https:\/\/\S+$/i.test(String(p.image || ''))) { r.image_url = String(p.image).slice(0, 600); found++; }
+          } catch (e) { /* bez obrázka — nie je to chyba hľadania */ }
+        }
+      }));
+      await tell({ images: found });
+    }
+  }
+
   await tell({ step: 'done', count: results.length });
   return { site, results, source_errors, progress };
 }
 
-module.exports = { run, HuntError, addressOf, MAX_RESULTS, MAX_GEOCODE };
+module.exports = { run, HuntError, addressOf, ownLink, MAX_RESULTS, MAX_GEOCODE, MAX_IMAGES };
