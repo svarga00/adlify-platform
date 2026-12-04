@@ -119,6 +119,18 @@ podmienky používania sú výslovné a majú prednosť.
 >
 > Vielen Dank und freundliche Grüße
 
+## Dopyty majiteľom (z appky)
+
+V tabuľke výsledkov sa ubytovania zaškrtnú a „Pripraviť dopyt" otvorí okno s nemeckým textom
+vygenerovaným z hľadania (termín, počet nocí, počet ľudí, požiadavky). Každý majiteľ dostane
+vlastný e-mail zo schránky (napr. info@danubra.eu), najviac 25 naraz, jeden za 2 sekundy
+(`danubra-lodging-inquiry-background`). Nič neodíde bez kliknutia na „Odoslať".
+
+- Bez e-mailu: WhatsApp s predvyplneným textom, skopírovanie textu, zápis „oslovené".
+- Odpoveď zapisuje človek v paneli ubytovania: voľné / obsadené, poznámka, cena od majiteľa
+  (prepíše cenu v tabuľke). Keď odpoveď príde do schránky, appka na ňu upozorní.
+- Po 48 hodinách bez odpovede je stav „bez odpovede" a ponúkne sa pripomienka v tom istom vlákne.
+
 ## Odkazy na portály (ceny jedným klikom)
 
 Portály automatické čítanie zakazujú, ale človek si ich otvoriť smie. V detaile hľadania je karta

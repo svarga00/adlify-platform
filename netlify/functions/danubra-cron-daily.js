@@ -370,6 +370,14 @@ exports.handler = async (event) => {
         }
       }
     }
+    // ── 7c. Dopyt majiteľovi ubytovania bez odpovede 48 hodín (097, 099) ───
+    // Len stav — pripomienku pošle človek z hľadania, nič neodchádza samo.
+    if (await tableExists('danubra_accommodation_inquiries')) {
+      const { error } = await supabase.from('danubra_accommodation_inquiries').update({ status: 'no_reply' })
+        .eq('status', 'sent').lt('sent_at', new Date(Date.now() - 48 * 3600 * 1000).toISOString()).is('archived_at', null);
+      if (error) console.error('dopyty ubytovanie:', error.message);
+    }
+
     // ── 8. Lehota uchovania záznamov z formulárov webov (GDPR) ──────────
     // Záznam formulára z danubra.sk / danubra.eu drží kópiu osobných údajov,
     // odtlačok IP a prehliadač. Po lehote (90 dní, migrácia 073) ich
