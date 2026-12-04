@@ -119,6 +119,27 @@ podmienky používania sú výslovné a majú prednosť.
 >
 > Vielen Dank und freundliche Grüße
 
+## Odkazy na portály (ceny jedným klikom)
+
+Portály automatické čítanie zakazujú, ale človek si ich otvoriť smie. V detaile hľadania je karta
+„Ceny na portáloch": appka pripraví odkaz s vyplneným hľadaním a otvorí ho v jednom okne vedľa
+appky (`portalLinks` v `app/lib/lodging/sources.js`). Nič sa pri tom nesťahuje.
+
+| Portál | Čo sa vyplní |
+|---|---|
+| monteurzimmer.de | mesto (`/de/search?input=…`) |
+| mein-monteurzimmer.de | mesto (`/monteurzimmer-suchen?input=…`) |
+| kleinanzeigen.de | „monteurzimmer", mesto a okruh |
+| Booking.com | mesto, termín, počet osôb |
+| Airbnb | mesto, termín, počet osôb |
+| pension.de | nič — hľadanie podľa názvu mesta nemá (len `/stadt/<mesto>/<číslo>`), otvorí sa úvodná stránka |
+
+Vložiť portál priamo do appky (rám) sa nedá: monteurzimmer.de a pension.de posielajú
+`X-Frame-Options: SAMEORIGIN`, kleinanzeigen.de `DENY`, Booking a Airbnb to blokujú tiež.
+
+Iné API: WerkStay (werkstay.at) má verejné API na Monteurzimmer, ale len pre Rakúsko.
+Booking Demand API a Expedia Rapid API sú len pre schválených partnerov.
+
 ## Obrázky
 
 - Náhľadový obrázok sa berie len z **vlastného webu ubytovania** (značka `og:image` na jeho

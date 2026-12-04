@@ -6644,3 +6644,7 @@ details[open] > :not(summary), .js-body, .dl-panel, .dl-cols { animation: fadeUp
 .hunt-photo { display: block; border-radius: 16px; overflow: hidden; background: var(--bg, #F3F4F7); }
 .hunt-photo img { display: block; width: 100%; max-height: 300px; object-fit: cover; }
 .hunt-flag-blue { background: #E4ECFF; color: #1E4FD8; }
+.hunt-portals { margin: 0 0 12px; }
+.hunt-portals-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 10px; }
+.hunt-portals-h > span { font-size: 13px; color: var(--ink-mute); }
+.hunt-portals-b { display: flex; flex-wrap: wrap; gap: 8px; }

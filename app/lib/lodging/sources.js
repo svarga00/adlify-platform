@@ -58,6 +58,56 @@
     return s ? s.id : 'web';
   }
 
+  // ── Odkazy na hľadanie priamo na portáloch ────────────────────────────────
+  // Portály automatické čítanie zakazujú, ale človek si ich otvoriť smie.
+  // Appka preto pripraví odkaz s mestom (a kde to portál vie, aj s termínom
+  // a počtom osôb) a otvorí ho v okne vedľa seba — ceny vidno hneď, nič sa
+  // nesťahuje. Tvar adries je overený 4. 12. 2026.
+  const day = (d) => (/^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? String(d).slice(0, 10) : '');
+  /** Mesto stavby: z nájdeného miesta („Papenburg, Landkreis Emsland"), inak z adresy. */
+  function cityOf(q = {}) {
+    const lab = String(q.site_label || '').split(',')[0].trim();
+    if (lab && !/\d/.test(lab)) return lab;
+    const a = String(q.site_address || '').trim();
+    const m = a.match(/\b\d{4,5}\s+([^,]+)/);
+    if (m) return m[1].trim();
+    const parts = a.split(',').map(x => x.trim()).filter(Boolean);
+    const last = parts[parts.length - 1] || '';
+    return /\d/.test(last) && parts.length > 1 ? parts[parts.length - 2] : last;
+  }
+  const PORTALS = [
+    { id: 'monteurzimmer', label: 'monteurzimmer.de', fills: 'mesto',
+      url: (c) => `https://www.monteurzimmer.de/de/search?input=${encodeURIComponent(c.city)}` },
+    { id: 'mein-monteurzimmer', label: 'mein-monteurzimmer.de', fills: 'mesto',
+      url: (c) => `https://mein-monteurzimmer.de/monteurzimmer-suchen?input=${encodeURIComponent(c.city)}` },
+    { id: 'kleinanzeigen', label: 'kleinanzeigen.de', fills: 'mesto a okruh',
+      url: (c) => `https://www.kleinanzeigen.de/s-suchanfrage.html?${new URLSearchParams({ keywords: 'monteurzimmer', locationStr: c.city, radius: String(c.radius) })}` },
+    { id: 'booking', label: 'Booking.com', fills: 'mesto, termín a počet osôb',
+      url: (c) => { const p = new URLSearchParams({ ss: c.city, group_adults: String(c.persons), no_rooms: '1', order: 'price' });
+        if (c.from) p.set('checkin', c.from); if (c.to) p.set('checkout', c.to);
+        return `https://www.booking.com/searchresults.de.html?${p}`; } },
+    { id: 'airbnb', label: 'Airbnb', fills: 'mesto, termín a počet osôb',
+      url: (c) => { const p = new URLSearchParams({ adults: String(c.persons) });
+        if (c.from) p.set('checkin', c.from); if (c.to) p.set('checkout', c.to);
+        return `https://www.airbnb.de/s/${encodeURIComponent(c.city)}/homes?${p}`; } },
+    // pension.de nemá adresu hľadania podľa názvu mesta (len /stadt/<mesto>/<číslo>) — otvorí sa úvodná stránka.
+    { id: 'pension', label: 'pension.de', fills: 'nič — mesto zadajte na stránke', url: () => 'https://www.pension.de/' },
+  ];
+  /**
+   * Odkazy na portály pre jedno hľadanie.
+   * @param {Object} q  riadok hľadania (site_label, site_address, date_from, date_to, persons, radius_km)
+   * @returns {{ id, label, url, fills }[]}  prázdne, keď sa nedá určiť mesto
+   */
+  function portalLinks(q = {}) {
+    const city = cityOf(q);
+    if (!city) return [];
+    const r = Number(q.radius_km) || 25;
+    // Kleinanzeigen pozná len tieto okruhy.
+    const radius = [5, 10, 20, 30, 50, 100, 150, 200].find(x => x >= r) || 200;
+    const c = { city, from: day(q.date_from), to: day(q.date_to), persons: Math.max(1, Math.min(30, parseInt(q.persons, 10) || 1)), radius };
+    return PORTALS.map(p => ({ id: p.id, label: p.label, fills: p.fills, url: p.url(c) }));
+  }
+
   const byId = (id) => SOURCES.find(s => s.id === id) || null;
   const active = () => SOURCES.filter(s => s.active).map(s => s.id);
   const label = (id) => (id === 'web' ? 'web' : (byId(id) || {}).label || id);
@@ -77,7 +127,7 @@
       String(q.date_to || '').slice(0, 10), Number(q.persons) || 1].join('|');
   }
 
-  const API = { LIMITS, SOURCES, NO_PREVIEW, byId, active, label, pick, cacheKey, ownSite, sourceOfUrl, hostOf };
+  const API = { LIMITS, SOURCES, NO_PREVIEW, PORTALS, byId, active, label, pick, cacheKey, ownSite, sourceOfUrl, hostOf, cityOf, portalLinks };
   if (typeof window !== 'undefined') window.DanubraLodgingSources = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();
