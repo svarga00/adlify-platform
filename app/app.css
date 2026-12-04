@@ -6635,3 +6635,12 @@ details[open] > :not(summary), .js-body, .dl-panel, .dl-cols { animation: fadeUp
   .hunt-step { margin-left: 0; width: 100%; }
 }
 .dl-title small:has(> .hunt-flag) { white-space: normal; overflow: visible; display: flex; flex-wrap: wrap; gap: 3px 0; }
+.hunt-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.hunt-row > .dl-title { min-width: 0; }
+.hunt-thumb { flex: none; width: 56px; height: 44px; border-radius: 10px; overflow: hidden; background: var(--bg, #F3F4F7); display: grid; place-items: center; color: var(--ink-mute); }
+.hunt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.hunt-thumb:not(.is-empty) > svg { display: none; }
+.hunt-thumb-x { display: none; }
+.hunt-photo { display: block; border-radius: 16px; overflow: hidden; background: var(--bg, #F3F4F7); }
+.hunt-photo img { display: block; width: 100%; max-height: 300px; object-fit: cover; }
+.hunt-flag-blue { background: #E4ECFF; color: #1E4FD8; }

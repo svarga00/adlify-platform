@@ -78,6 +78,27 @@ function deps(over = {}) {
     ok(err && err.code === 'site_not_found' && /PSČ/.test(err.message), 'nenájdená adresa stavby je zrozumiteľná chyba', err && err.message);
   }
 
+  console.log('\nNáhľadové obrázky');
+  {
+    const asked = [];
+    const W = (n, o = {}) => ({ title: `Pension ${n}`, lat: 48.37 + n / 1000, lng: 10.9, website: `https://pension${n}.example/`, url: `https://www.openstreetmap.org/node/${n}`, source: 'osm', ...o });
+    const list = [W(1), W(2, { website: 'https://www.booking.com/hotel/de/x.html' }), W(3, { website: null }), W(4, { website: 'https://www.monteurzimmer.de/zimmer/1' }), W(5)];
+    const d = deps({ preview: async (u) => { asked.push(u); if (/pension5/.test(u)) throw new Error('web spadol'); return { image: /pension1/.test(u) ? 'https://pension1.example/foto.jpg' : 'http://nezabezpecene.example/x.jpg' }; } });
+    const out = await H.run({ search: { ...SEARCH, max_drive_min: null }, connectors: [src('osm', list)], deps: d });
+    eq(asked.sort(), ['https://pension1.example/', 'https://pension5.example/'], 'obrázok sa hľadá len na vlastnom webe ubytovania — nie na portáli, rezervačnom systéme ani bez webu');
+    eq(out.results.map(r => [r.title, r.image_url]).sort(), [['Pension 1', 'https://pension1.example/foto.jpg'], ['Pension 2', null], ['Pension 3', null], ['Pension 4', null], ['Pension 5', null]],
+      'uloží sa len adresa obrázka (https); spadnutý web hľadanie nezhodí');
+    eq([out.progress.images, out.source_errors], [1, {}], 'priebeh povie, koľko obrázkov sa našlo; chyba webu nie je chyba hľadania');
+    const many = Array.from({ length: 40 }, (_, i) => W(100 + i));
+    const d2 = deps({ preview: async (u) => { asked.push(u); return null; } });
+    asked.length = 0;
+    await H.run({ search: { ...SEARCH, max_drive_min: null }, connectors: [src('osm', many)], deps: d2 });
+    eq(asked.length, 24, 'obrázky len pre 24 najbližších ubytovaní');
+    asked.length = 0;
+    await H.run({ search: SEARCH, connectors: [src('osm', [W(1)])], deps: deps() });
+    eq(asked.length, 0, 'bez náhľadovej služby sa nič nesťahuje');
+  }
+
   console.log('\nCache a limity');
   {
     const a = src('a', [A]);

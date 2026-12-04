@@ -119,6 +119,21 @@ podmienky používania sú výslovné a majú prednosť.
 >
 > Vielen Dank und freundliche Grüße
 
+## Obrázky
+
+- Náhľadový obrázok sa berie len z **vlastného webu ubytovania** (značka `og:image` na jeho
+  úvodnej stránke) — rovnako ako náhľady webov firiem v Marketingu. Najviac 24 najbližších
+  ubytovaní na jedno hľadanie, jedna požiadavka na web.
+- Z portálov, rezervačných systémov a sociálnych sietí sa obrázky **nikdy nečítajú**
+  (`NO_PREVIEW` v `app/lib/lodging/sources.js`).
+- Obrázok sa nekopíruje: ukladá sa len jeho adresa (https) a appka ho zobrazí z pôvodného webu.
+
+## Ručne pridaná ponuka
+
+V detaile hľadania je „Pridať ponuku ručne". Človek si portál otvorí v prehliadači ako bežný
+používateľ a prepíše odkaz, cenu, kontakt, prípadne adresu obrázka. Appka dopočíta cenu na osobu
+a noc a cestu na stavbu; riadok je označený „pridané ručne" (`added_manually`).
+
 ## OpenStreetMap — podrobnosti
 
 - Zdroj: Overpass API, dotaz `tourism = hotel | guest_house | hostel | motel | apartment | chalet`

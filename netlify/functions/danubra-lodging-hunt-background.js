@@ -6,7 +6,8 @@
 //
 //   1. overí, kto volá (člen appky s právom na Ubytovania alebo Zákazky),
 //   2. nájde stavbu na mape, prejde vybrané zdroje, zlúči duplicity,
-//      prepočíta ceny a dopočíta cestu na stavbu (app/lib/lodging/hunt.js),
+//      prepočíta ceny, dopočíta cestu na stavbu a k najbližším ubytovaniam
+//      s vlastným webom doplní náhľadový obrázok (app/lib/lodging/hunt.js),
 //   3. zapíše výsledky a stav done; chyby zdrojov sú v source_errors.
 //      failed je len vtedy, keď sa nenájde adresa stavby alebo beh spadne.
 //
@@ -24,6 +25,7 @@ const Sources = require('../../app/lib/lodging/sources/index.js');
 const Client = require('../../app/lib/lodging/sources/client.js');
 const Routing = require('../../app/lib/lodging/routing.js');
 const R = require('../../app/lib/route.js');
+const SM = require('../../app/lib/marketing/sitemeta.js');
 
 const supabase = createClient(
   process.env.SUPABASE_URL || 'https://eidkljfaeqvvegiponwl.supabase.co',
@@ -63,7 +65,24 @@ function geocoder() {
   };
 }
 
-exports.handler = async (event) => {
+/**
+ * Náhľadový obrázok (og:image) z vlastného webu ubytovania. Stránku sťahuje
+ * tá istá bezpečná cesta ako náhľady firiem (overená adresa, žiadne vnútorné
+ * siete, najviac 3 presmerovania). Obrázok sa nekopíruje — vráti sa adresa.
+ */
+async function previewOf(url, fetchPage) {
+  const r = await fetchPage(url);
+  if (!r || !r.ok) return null;
+  const m = SM.extract(r.html, r.url);
+  return { image: m.og_image || null };
+}
+const defaultFetchPage = (url) => {
+  const Urls = require('./danubra-leads-from-urls-background.js');
+  return Urls.fetchPage(url, { request: (u) => Urls.requestOnce(u, { timeoutMs: 6000, maxBytes: 700000 }) });
+};
+
+async function handle(event, d = {}) {
+  const fetchPage = d.fetchPage || defaultFetchPage;
   let body = {};
   try { body = JSON.parse(event.body || '{}'); } catch { return; }
   const id = body.search_id;
@@ -96,6 +115,7 @@ exports.handler = async (event) => {
           await supabase.from('danubra_accommodation_source_cache').upsert({ source, cache_key: key, listings, fetched_at: new Date().toISOString() },
             { onConflict: 'source,cache_key' });
         },
+        preview: (url) => previewOf(url, fetchPage),
         progress: async (p) => { await supabase.from(T).update({ progress: p }).eq('id', id); },
       },
     });
@@ -114,3 +134,6 @@ exports.handler = async (event) => {
     console.error('lodging-hunt', id, e);
   }
 };
+
+exports.handle = handle;
+exports.handler = (event) => handle(event);

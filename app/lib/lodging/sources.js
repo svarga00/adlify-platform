@@ -39,6 +39,25 @@
     { id: 'kleinanzeigen', label: 'kleinanzeigen.de', active: false, forbidden: true, url: 'https://www.kleinanzeigen.de/', note: NO('§ 5 Nutzungsbedingungen') },
   ];
 
+  // Náhľadový obrázok sa berie len z VLASTNÉHO webu ubytovania. Portály,
+  // rezervačné systémy a sociálne siete sa nečítajú — majú vlastné podmienky.
+  const NO_PREVIEW = ['monteurzimmer.de', 'pension.de', 'mein-monteurzimmer.de', 'kleinanzeigen.de', 'deinzimmer.de', 'booking.com', 'airbnb.',
+    'expedia.', 'hotels.com', 'hrs.de', 'hrs.com', 'trivago.', 'tripadvisor.', 'fewo-direkt.de', 'traum-ferienwohnungen.de', 'facebook.com', 'instagram.com',
+    'google.', 'openstreetmap.org', 'wikipedia.org', 'wikidata.org', 'youtube.com', 'linktr.ee'];
+  const hostOf = (u) => { try { return new URL(String(u)).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } };
+  /** Je to vlastný web ubytovania (nie portál ani sieť)? */
+  function ownSite(url) {
+    const h = hostOf(url);
+    if (!h || !/^https?:\/\//i.test(String(url))) return false;
+    return !NO_PREVIEW.some(x => (x.endsWith('.') ? h.includes(x) : h === x || h.endsWith(`.${x}`)));
+  }
+  /** Zdroj odkazu podľa domény: portál, ktorý poznáme, inak „web". */
+  function sourceOfUrl(url) {
+    const h = hostOf(url);
+    const s = SOURCES.find(x => x.url && (h === hostOf(x.url) || h.endsWith(`.${hostOf(x.url)}`)));
+    return s ? s.id : 'web';
+  }
+
   const byId = (id) => SOURCES.find(s => s.id === id) || null;
   const active = () => SOURCES.filter(s => s.active).map(s => s.id);
   const label = (id) => (id === 'web' ? 'web' : (byId(id) || {}).label || id);
@@ -58,7 +77,7 @@
       String(q.date_to || '').slice(0, 10), Number(q.persons) || 1].join('|');
   }
 
-  const API = { LIMITS, SOURCES, byId, active, label, pick, cacheKey };
+  const API = { LIMITS, SOURCES, NO_PREVIEW, byId, active, label, pick, cacheKey, ownSite, sourceOfUrl, hostOf };
   if (typeof window !== 'undefined') window.DanubraLodgingSources = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();

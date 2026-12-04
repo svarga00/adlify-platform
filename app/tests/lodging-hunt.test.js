@@ -38,7 +38,10 @@ const realTimeout = global.setTimeout;
 global.setTimeout = (fn, ms, ...a) => realTimeout(fn, Math.min(ms || 0, 1), ...a);
 
 const ROOT = path.join(__dirname, '..', '..');
-const fn = require(path.join(ROOT, 'netlify', 'functions', 'danubra-lodging-hunt-background.js')).handler;
+const HF = require(path.join(ROOT, 'netlify', 'functions', 'danubra-lodging-hunt-background.js'));
+// Weby ubytovaní sa v teste nesťahujú zo siete — stránku dodá `pages`.
+const pages = { calls: [], html: '<html><head><meta property="og:image" content="/img/haus.jpg"><title>Monteurzimmer Lechhausen</title></head><body></body></html>' };
+const fn = (event) => HF.handle(event, { fetchPage: async (url) => { pages.calls.push(url); return pages.html ? { ok: true, url, html: pages.html, headers: {} } : { ok: false, url, error: 'Stránka vrátila chybu 500.' }; } });
 const OSM = JSON.parse(fs.readFileSync(path.join(ROOT, 'app', 'lib', 'lodging', 'sources', 'fixtures', 'osm-augsburg.json'), 'utf8'));
 const NOM = JSON.parse(fs.readFileSync(path.join(ROOT, 'app', 'lib', 'lodging', 'sources', 'fixtures', 'nominatim-hotel.json'), 'utf8'));
 
@@ -71,7 +74,7 @@ function reset(over = {}) {
     danubra_accommodation_searches: [{ ...SEARCH }], danubra_accommodation_results: [], danubra_geocode_cache: [], danubra_accommodation_source_cache: [],
     ...over,
   }, { users: { admin: { id: 'u-admin' }, rec: { id: 'u-rec' }, sub: { id: 'u-sub' } } });
-  net.calls = []; net.overpass = 'ok'; net.nominatim = 'ok'; net.osrm = 'ok';
+  net.calls = []; net.overpass = 'ok'; net.nominatim = 'ok'; net.osrm = 'ok'; pages.calls = [];
   return holder.sb;
 }
 const call = (jwt, body = { search_id: 's1' }) => fn({ httpMethod: 'POST', headers: jwt ? { authorization: `Bearer ${jwt}` } : {}, body: JSON.stringify(body) });
@@ -102,7 +105,11 @@ const S1 = (sb) => sb.db.danubra_accommodation_searches[0];
     ok(!('monteurzimmer' in s.progress), 'nezapnutý zdroj (portál bez overených podmienok) sa nespustil, hoci prišiel z formulára');
     ok(net.calls.filter(u => u.includes('router.project-osrm.org')).length === 1, 'vzdialenosti jedným maticovým volaním');
     ok(sb.db.danubra_geocode_cache.length === 1 && sb.db.danubra_geocode_cache[0].query === 'augsburg' && sb.db.danubra_accommodation_source_cache.length === 1, 'adresa stavby aj výsledky zdroja sú v cache');
-    ok(!rows.some(r => 'description' in r || 'photos' in r || 'available' in r), 'bez popisov, fotiek a bez stavu „voľné"');
+    ok(!rows.some(r => 'description' in r || 'photos' in r || 'available' in r), 'bez popisov, skopírovaných fotiek a bez stavu „voľné"');
+    const lech = rows.find(r => r.title === 'Monteurzimmer Lechhausen');
+    ok(pages.calls.length === 1 && pages.calls[0] === 'https://lechhausen.example' && lech.image_url === 'https://lechhausen.example/img/haus.jpg'
+      && rows.filter(r => r.image_url).length === 1 && s.progress.images === 1,
+      'náhľadový obrázok: len adresa z vlastného webu ubytovania, ostatné bez obrázka', JSON.stringify([pages.calls, rows.map(r => r.image_url), s.progress]));
 
     // To isté hľadanie znova: nič sa nepýta mapy adries ani zdroja.
     sb.db.danubra_accommodation_searches.push({ ...SEARCH, id: 's2' });
@@ -142,6 +149,13 @@ const S1 = (sb) => sb.db.danubra_accommodation_searches[0];
     ok(sb.db.danubra_geocode_cache.some(c => c.lat === null), 'aj nenájdená adresa sa zapíše, aby sa nepýtala stále');
   }
 
+  {
+    const sb = reset(); pages.html = null; await call('admin');
+    ok(S1(sb).status === 'done' && sb.db.danubra_accommodation_results.length === 3 && sb.db.danubra_accommodation_results.every(r => r.image_url == null)
+      && JSON.stringify(S1(sb).source_errors) === '{}', 'web ubytovania, ktorý neodpovie, hľadanie nezhodí — výsledok je len bez obrázka');
+    pages.html = '<html><head><meta property="og:image" content="/img/haus.jpg"></head></html>';
+  }
+
   console.log('\nMigrácia 097 a interné údaje');
   {
     const sql = fs.readFileSync(path.join(ROOT, 'app', 'database', 'migrations', '097_hladanie_ubytovania.sql'), 'utf8');
@@ -152,6 +166,9 @@ const S1 = (sb) => sb.db.danubra_accommodation_searches[0];
     ok(!/\b(real|float|double precision)\b[^\n]*price|price[^\n]*\b(real|float|double precision)\b/i.test(sql) && (sql.match(/price_\w+\s+numeric\(10,2\)/g) || []).length >= 3,
       'sumy sú numeric(10,2), nikdy float');
     ok(T.every(t => new RegExp(`create table if not exists ${t} \\([\\s\\S]*?created_by\\s+uuid`).test(sql)), 'tabuľky majú id, created_at, created_by');
+    const sql98 = fs.readFileSync(path.join(ROOT, 'app', 'database', 'migrations', '098_obrazok_ubytovania.sql'), 'utf8');
+    ok(/add column if not exists image_url text/.test(sql98) && /image_url ~\* '\^https:\/\/'/.test(sql98) && /added_manually boolean not null default false/.test(sql98),
+      '098: obrázok je len adresa (https), ručne pridaná ponuka je označená');
 
     // Adresa a kontakt ubytovania sú interné: tabuľku výsledkov smie čítať len
     // modul hľadania a jeho funkcia — nie dokumenty, balíky pre pracovníka ani weby.

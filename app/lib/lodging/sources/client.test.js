@@ -52,6 +52,15 @@ function ok(c, msg, d) { if (c) { passed++; console.log(`  ✓ ${msg}`); } else 
   ok(k({}) === k({ site: { lat: 48.3707, lng: 10.8979 } }) && k({}) !== k({ persons: 5 }) && k({}) !== k({ radius_km: 30 }) && k({}) !== k({ date_to: '2027-02-02' }),
     'kľúč cache: to isté miesto, okruh, termín a počet osôb');
 
+  console.log('\nVlastný web ubytovania a portály');
+  ok(S.ownSite('https://www.pension-lech.de/') && S.ownSite('http://hotel-rathaus.example/zimmer'), 'vlastný web ubytovania áno');
+  ok(['https://www.monteurzimmer.de/x', 'https://pension.de/x', 'https://mein-monteurzimmer.de/x', 'https://www.kleinanzeigen.de/s-anzeige/1', 'https://www.booking.com/hotel/x',
+    'https://www.airbnb.de/rooms/1', 'https://m.facebook.com/x', 'https://www.google.com/maps/x', 'ftp://x.example/', 'nie je adresa', ''].every(u => !S.ownSite(u)),
+    'portály, rezervačné systémy a siete sa nikdy nečítajú');
+  ok(S.ownSite('https://pension.de.example/') && S.ownSite('https://meine-pension.de/'), 'podobná doména nie je portál');
+  eq([S.sourceOfUrl('https://www.monteurzimmer.de/de/zimmer/1'), S.sourceOfUrl('https://mein-monteurzimmer.de/x'), S.sourceOfUrl('https://www.kleinanzeigen.de/s-anzeige/1'), S.sourceOfUrl('https://pension-lech.de/')],
+    ['monteurzimmer', 'mein-monteurzimmer', 'kleinanzeigen', 'web'], 'ručne vložený odkaz sa označí menom portálu');
+
   console.log(`\n${passed} prešlo, ${failed} zlyhalo`);
   process.exit(failed ? 1 : 0);
 })();
