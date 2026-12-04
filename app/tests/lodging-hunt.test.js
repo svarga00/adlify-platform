@@ -181,7 +181,9 @@ const S1 = (sb) => sb.db.danubra_accommodation_searches[0];
         if (/accommodation_results|accommodation_inquiries/.test(fs.readFileSync(f, 'utf8'))) hits.push(path.relative(ROOT, f));
       }
     })(ROOT);
-    const allowed = ['netlify/functions/danubra-lodging-hunt-background.js', 'app/js/modules/lodging-search.js', 'app/lib/lodging/normalize.js'];
+    const allowed = ['netlify/functions/danubra-lodging-hunt-background.js', 'app/js/modules/lodging-search.js', 'app/lib/lodging/normalize.js',
+      // dopyty majiteľom (099) a nočná kontrola „bez odpovede" — interné, nič z nich nejde von
+      'netlify/functions/danubra-lodging-inquiry-background.js', 'netlify/functions/danubra-cron-daily.js'];
     ok(hits.every(h => allowed.includes(h)), 'výsledky hľadania nečíta žiadny dokument, balík pre pracovníka ani web', hits.filter(h => !allowed.includes(h)).join(', '));
   }
 
