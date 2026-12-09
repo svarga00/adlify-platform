@@ -725,8 +725,15 @@ console.log('Prehliadač');
       ok(out.text.includes('Cieľ je ozvať sa do desiatich minút'),
         'aj to, prečo to horí');
       ok(out.html.includes('Guide.continueCall'), 'tlačidlo vedie rovno do hovoru');
-      ok((out.text.match(/Róbert Slávik/g) || []).length === 1,
-        'meno je na obrazovke raz, nie v nadpise aj na tlačidle');
+      // Meno je vo vete „čo teraz" a ako odkaz pri fáze, ku ktorej patrí.
+      // Na tlačidle nie — tam by to bola tá istá vec tretí raz.
+      ok((out.text.match(/Róbert Slávik/g) || []).length === 2,
+        'meno je vo vete navrchu a ako odkaz pri fáze', String((out.text.match(/Róbert Slávik/g) || []).length));
+      ok(!/<button[^>]*btn[^>]*>[^<]*Róbert Slávik/.test(out.html),
+        'na tlačidle meno nie je');
+      ok(/class="flow-item[^"]*"[\s\S]{0,400}Danubra\.open\('candidate'/.test(out.html),
+        'pri fáze je odkaz, ktorý otvorí kandidáta');
+      ok(/Danubra\.open\('plan'/.test(out.html), 'a pri potrebe odkazy na náborové plány');
       ok(out.html.includes('flow-hot'), 'a nad desať minút je to zvýraznené');
 
       // Päť krokov pod tým: kde v tom reťazci sme.
@@ -3189,7 +3196,7 @@ console.log('Prehliadač');
         'kanál s vyplnenými povinnými blokmi je hotový',
         out.kanaly.find(k => /Bazoš SK/.test(k)));
       // Toto je ten dôležitý: text je napísaný, ale sadzba nie je doplnená.
-      ok(out.kanaly.some(k => /Bazoš CZ/.test(k) && /treba doplniť/.test(k)),
+      ok(out.kanaly.some(k => /Bazoš CZ/.test(k) && /chýba/.test(k) && !/hotové/.test(k)),
         'kanál s nedoplnenou sadzbou sa nevydáva za hotový',
         out.kanaly.find(k => /Bazoš CZ/.test(k)));
       ok(/údaj|údaje|údajov/.test(out.text) && /\[XX\]/.test(out.text),

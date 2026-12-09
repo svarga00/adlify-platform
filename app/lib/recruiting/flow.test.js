@@ -160,6 +160,50 @@ console.log('Nábor krok za krokom');
   eq(F.cas(null), '', 'bez údaja nič');
 }
 
+// ── Pri každej fáze je vidieť, čo k nej patrí ───────────────────────────────
+{
+  const now = Date.parse('2026-12-09T10:00:00Z');
+  const kroky = F.state({
+    now,
+    plans: [
+      { id: 'p1', status: 'active', title: 'Elektrikári Ulm', headcount: 3, city: 'Ulm' },
+      { id: 'p2', status: 'active', title: '', headcount: 1 },
+      { id: 'p3', status: 'closed', title: 'Starý nábor', headcount: 2 },
+    ],
+    ads: [
+      { id: 'a1', plan_id: 'p1', title: 'Elektrikár Ulm', channel: 'facebook', city: 'Ulm' },
+      { id: 'a2', plan_id: 'p1', title: 'Vypnutý', active: false },
+    ],
+    candidates: [
+      { id: 'c1', full_name: 'Ján Čakajúci', received_at: '2026-12-09T09:15:00Z' },
+      { id: 'c2', full_name: 'Peter Doklad', profession: 'Elektrikár', first_contact_at: '2026-12-01T09:00:00Z', status: 'docs' },
+      { id: 'c3', full_name: 'Milan Hotový', profession: 'Murár', first_contact_at: '2026-12-01T09:00:00Z', status: 'ready' },
+      { id: 'c4', full_name: 'Odmietnutý', outcome: 'rejected' },
+    ],
+  });
+  const krok = (k) => kroky.find(x => x.key === k);
+
+  eq(krok('plan').items.map(i => [i.type, i.id]), [['plan', 'p1'], ['plan', 'p2']],
+    'pri potrebe sú bežiace nábory, uzavreté nie');
+  eq(krok('plan').items[0].sub, '3 ľudia · Ulm', 'pri nábore je koľko ľudí a kde');
+  eq(krok('plan').items[1].label, 'Nábor bez názvu', 'nábor bez názvu má aspoň nejaký text');
+  eq(krok('plan').items[1].sub, '1 človek', 'a jeden človek sa skloňuje');
+
+  eq(krok('ad').items.map(i => [i.type, i.id]), [['plan', 'p2'], ['ad', 'a1']],
+    'pri inzerátoch je najprv nábor bez inzerátu, potom bežiace inzeráty');
+  ok(krok('ad').items[0].hot && /bez inzerátu/.test(krok('ad').items[0].sub),
+    'nábor bez inzerátu je označený, že horí');
+  eq(krok('ad').items[1].channel, 'facebook', 'kanál ide von ako kľúč');
+  ok(!krok('ad').items.some(i => i.id === 'a2'), 'vypnutý inzerát tam nie je');
+
+  eq(krok('call').items.map(i => i.id), ['c1'], 'na hovor čaká len ten, komu sme nevolali');
+  eq(krok('call').items[0].sub, 'čaká 45 min', 'a je vidieť, ako dlho');
+  eq(krok('docs').items.map(i => i.id), ['c2'], 'pri dokladoch je človek po hovore');
+  eq(krok('site').items.map(i => i.id), ['c3'], 'na stavbu je pripravený hotový');
+  ok(!kroky.some(k => k.items.some(i => i.id === 'c4')), 'vyradený kandidát nie je nikde');
+  ok(F.state().every(k => Array.isArray(k.items) && !k.items.length), 'bez dát sú zoznamy prázdne');
+}
+
 // ── Nič z toho nesmie spadnúť na chýbajúcich dátach ─────────────────────────
 {
   ok(F.state().length === 5, 'bez vstupu to nezhodí');

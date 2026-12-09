@@ -159,13 +159,72 @@ console.log('\nPRED ZVEREJNENÍM');
   ok(!ch.some(x => x.key === 'rate'), 'vyplnená sadzba sa už nepýta');
   const g = ch.find(x => x.key === 'gaps');
   ok(g, 'nedoplnené údaje sú prvé na zozname');
-  ok(/sadzba, nástup/.test(g.text), 'a je povedané, čo to býva', g.text);
+  ok(/1 nedoplnené miesto \(suma\)/.test(g.text) && /vynechať/.test(g.why), 'a je povedané, čo chýba a čo s tým', g.text);
 }
 {
   const vsetko = K.CHANNELS.flatMap(c => fullChannel(c.key));
   const ch = K.checklist({ offer_rate: 22, start_date: '2026-11-03' }, vsetko);
   ok(ch.every(x => x.done), 'pri hotovom nábore je celý zoznam odškrtnutý');
   eq(ch.length, 10, 'a je v ňom desať kanálov');
+}
+
+console.log('\nNEDOPLNENÉ MIESTA: ČO TO JE A AKO ICH VYNECHAŤ');
+{
+  const rows = [row('web', 'about', 'Stavba: [XX]\nRozsah diela: [XX]\n\nNáplň práce: inštalácie.'),
+    row('fb_sk', 'long', 'Zákazka je dlhodobá, nástup 4. 1. 2027.  Stavba a rozsah diela: [XX]  Ponúkame Vám:\n- 26 €/h'),
+    row('bazos_sk', 'body', '- Miesto: Ulm\n- Stavba a rozsah diela: [XX]\n- Forma: živnosť'),
+    row('ads_sk', 'setup', 'Cielenie: SK. Jazyk: slovenčina. Denný rozpočet: [XX] Formáty: 1:1, 4:5. Tlačidlo: Odoslať správu'),
+    row('web', 'faq', 'Na akej stavbe sa bude pracovať? Stavba a rozsah diela: [XX]. Upresníme pri telefonáte.'),
+    row('bazos_cz', 'title', 'Elektrikář Ulm, [XX] €/h')];
+  const g = K.gapList(rows);
+  eq(g[0], { label: 'Stavba a rozsah diela', count: 3, where: ['Facebook SK', 'Bazoš SK', 'Web (danubra.eu)'] }, 'čo chýba, je povedané slovami — a kde všade');
+  eq(g.map(x => x.label).sort(), ['Denný rozpočet', 'Rozsah diela', 'Stavba', 'Stavba a rozsah diela', 'sadzba'], 'každé nedoplnené miesto má meno');
+  eq(K.gapList([row('web', 'about', 'hotový text')]), [], 'bez značiek prázdny zoznam');
+
+  eq(K.dropGaps(rows[0].body), 'Náplň práce: inštalácie.', 'riadky „štítok: [XX]" zmiznú celé');
+  eq(K.dropGaps(rows[1].body), 'Zákazka je dlhodobá, nástup 4. 1. 2027.  Ponúkame Vám:\n- 26 €/h', 'z odseku zmizne len „štítok: [XX]", zvyšok vety ostane');
+  eq(K.dropGaps(rows[2].body), '- Miesto: Ulm\n- Forma: živnosť', 'odrážka so značkou zmizne, ostatné ostanú');
+  eq(K.dropGaps(rows[3].body), 'Cielenie: SK. Jazyk: slovenčina. Formáty: 1:1, 4:5. Tlačidlo: Odoslať správu', 'susedný údaj v tom istom riadku ostane');
+  eq(K.dropGaps(rows[4].body), 'Na akej stavbe sa bude pracovať? Upresníme pri telefonáte.', 'otázka a zvyšok odpovede ostanú');
+  eq(K.dropGaps('Práca začína o [XX] hodine. Sadzba je 26 €/h.'), 'Sadzba je 26 €/h.', 'veta so značkou uprostred zmizne celá');
+  eq(K.dropGaps('Text bez značky.\n\nDruhý odsek.'), 'Text bez značky.\n\nDruhý odsek.', 'text bez značky sa nemení');
+  ok(rows.every(r => K.gaps(K.dropGaps(r.body)) === 0), 'po vynechaní neostane ani jedna značka');
+  eq(K.dropGaps('[confident] Hľadáme elektrikára.'), '[confident] Hľadáme elektrikára.', 'značky pre voiceover nie sú nedoplnený údaj');
+}
+
+console.log('\nPOVINNÉ ÚDAJE A POZNÁMKY NAMIESTO ÚDAJA');
+{
+  eq([K.isNote('(stavba, jej stav a rozsah diela v zadaní nie sú)'), K.isNote('neuvedené'), K.isNote('—'), K.isNote('Nie je známe.')], [true, true, true, true], 'poznámka namiesto údaja sa pozná');
+  eq([K.isNote('Bytový dom, 24 bytov'), K.isNote('Novostavba; statika v zadaní nie je potrebná'), K.isNote('')], [false, false, false], 'skutočný údaj nie je poznámka');
+  const st = K.factsState({ project: '(stavba v zadaní nie je)', position: 'Elektrikár' });
+  eq([st.find(f => f.key === 'project').filled, st.find(f => f.key === 'project').body], [false, ''], 'poznámka v zhrnutí sa ráta ako prázdne pole');
+  const full = { position: 'Elektrikár', place: 'Ulm', form: 'Živnosť', rate: '26 €/h', start: '2027-01-04', duration: 'dlhodobá', contact: 'DANUBRA' };
+  eq(K.mustState(full), { ok: true, missing: [] }, 'bez projektu, podmienky a ubytovania je zhrnutie úplné');
+  eq(K.mustState({ ...full, rate: '[XX] €/h', start: '' }).missing.map(m => m.title), ['Sadzba pre živnostníka', 'Nástup'], 'chýbajúce povinné údaje sú vymenované');
+}
+
+console.log('\nČO JE S PODKLADMI NA RADE');
+{
+  const full = { position: 'Elektrikár', place: 'Ulm', form: 'Živnosť', rate: '26 €/h', start: '2027-01-04', duration: 'dlhodobá', contact: 'DANUBRA' };
+  const vsetko = K.CHANNELS.flatMap(c => fullChannel(c.key));
+  const P = (o = {}) => ({ brief: 'Domové inštalácie v Ulme', analyzed_at: '2026-12-09', analysis: { ...full, _brief: 'Domové inštalácie v Ulme' }, ...o });
+  eq(K.nextStep({ brief: ' ' }, []).key, 'brief', 'bez zadania: napísať zadanie');
+  eq(K.nextStep({ brief: 'x', analysis: {} }, []).key, 'prepare', 'zadanie je, podklady nie: pripraviť');
+  const m = K.nextStep(P({ analysis: { ...full, rate: '', start: '[XX]' } }), vsetko);
+  eq([m.key, m.field, m.hot], ['must', 'rate', true], 'chýba povinný údaj: doplniť — a vie sa, ktoré pole');
+  ok(/Doplňte 2 údaje: sadzba pre živnostníka, nástup/.test(m.title), 'údaje sú vymenované', m.title);
+  eq(K.nextStep(P({ analysis: { ...full, _brief: 'Domové inštalácie v Ulme', _dirty: true } }), vsetko).key, 'regen', 'zhrnutie zmenené: pregenerovať');
+  eq(K.nextStep(P({ brief: 'Domové inštalácie v Ulme, 2 ľudia' }), vsetko).key, 'regen', 'zadanie zmenené: pregenerovať');
+  const g = K.nextStep(P(), [...vsetko.filter(r => !(r.channel === 'web' && r.block === 'about')), row('web', 'about', 'Stavba: [XX]\nRozsah diela: [XX]')]);
+  eq([g.key, g.labels], ['gaps', ['Stavba', 'Rozsah diela']], 'značky v textoch: povie, čo chýba');
+  ok(/ostali 2 nedoplnené miesta/.test(g.title) && /vynechať/.test(g.what) && /stavba, rozsah diela/.test(g.what), 'a čo s tým', `${g.title} | ${g.what}`);
+  eq(K.nextStep(P(), vsetko.filter(r => r.channel !== 'voice_sk')).key, 'channels', 'chýba kanál: povie ktorý');
+  eq(K.nextStep(P(), vsetko).key, 'done', 'všetko je: hotovo');
+  eq(K.nextStep(P({ analysis: { ...full, _brief: 'Domové inštalácie v Ulme', project: '(stavba v zadaní nie je)' } }), vsetko).key, 'done', 'prázdny projekt ani poznámka v ňom nič neblokuje');
+
+  eq(K.questions({ _ask: ['Aká je to stavba?', 'Kedy sa začína?'], _answers: { 'Aká je to stavba?': 'Bytový dom', 'Stará otázka?': 'áno', 'Prázdna?': ' ' } }),
+    [{ q: 'Aká je to stavba?', a: 'Bytový dom' }, { q: 'Kedy sa začína?', a: '' }, { q: 'Stará otázka?', a: 'áno' }], 'otázky appky a zodpovedané staršie otázky spolu; prázdne odpovede nie');
+  eq(K.questions({}), [], 'bez otázok prázdny zoznam');
 }
 
 console.log('\nZHRNUTIE ZÁKAZKY');
@@ -198,12 +257,23 @@ console.log('\nZHRNUTIE ZÁKAZKY');
   eq(K.hasItem('splatnosť 14 dní', 'splatnosť 7 dní'), false, 'iný nie');
   eq(K.hasItem('', 'x'), false, 'prázdne pole nespadne');
   ok(K.FACTS.filter(f => f.must).length >= 6, 'väčšina je povinná');
+  ok(!K.FACTS.find(f => f.key === 'project').must, 'projekt povinný nie je — bez neho sa stavba z textov vynechá');
   const st = K.factsState({ position: 'Zvárač WIG (2×)', rate: '[XX] €/hod.' });
   eq(st.find(f => f.key === 'position').filled, true, 'vyplnené pole je vyplnené');
   eq(st.find(f => f.key === 'place').filled, false, 'nevyplnené nie');
   eq(st.find(f => f.key === 'rate').gaps, 1, 'a nedoplnený údaj je vidieť aj tu');
   eq(K.factsState({}).length, 10, 'prázdna analýza nespadne');
   eq(K.factsState().length, 10, 'ani žiadna');
+}
+
+// ── Otázka bez odpovede nesmie v texte ostať visieť ────────────────────────
+{
+  eq(K.dropGaps('Aká je to stavba? [XX]\nKto platí ubytovanie? DANUBRA.'),
+    'Kto platí ubytovanie? DANUBRA.', 'otázka s nedoplnenou odpoveďou ide preč celá');
+  eq(K.dropGaps('Aká je to stavba?\n[XX]\n\nKto platí ubytovanie?\nDANUBRA.'),
+    'Kto platí ubytovanie?\nDANUBRA.', 'aj keď je odpoveď na vlastnom riadku');
+  eq(K.gapList([{ channel: 'web', block: 'faq', body: 'Aká je to stavba? [XX]' }])[0].label,
+    'aká je to stavba', 'a v zozname chýbajúceho ju pomenuje otázka, nie slovo „údaj"');
 }
 
 console.log(`\n${passed} prešlo, ${failed} zlyhalo\n`);
