@@ -16,6 +16,12 @@
 # To isté platí pre „/app" bez lomky — bez nej sa relatívna cesta
 # vyhodnotí o úroveň vyššie.
 
+# Pred každým nasadením sa zapíše app/version.json s označením commitu.
+# Otvorená appka podľa neho spozná, že vyšla nová verzia, a ponúkne „Obnoviť"
+# (app/js/version.js). Skript nasadenie nikdy nezhodí.
+[build]
+  command = "node scripts/stamp-version.js"
+
 [[redirects]]
   from = "/"
   to = "/app/"
