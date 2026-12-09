@@ -85,7 +85,10 @@ console.log('SuperFaktúra — rozhranie');
             sf_check: 'ok', sf_sent_at: '2026-11-03T08:00:00Z', sf_status: 'sent', sf_total: 8736, approved_at: '2026-11-02', approved_by: 'uid-0' },
           { id: 'i2', invoice_number: '2026043', partner_id: 'p1', status: 'approved', kind: 'invoice', issue_date: '2026-11-04', due_date: '2026-12-04',
             total: 1200, vat_regime: 'reverse_charge', approved_at: '2026-11-04T10:00:00Z', approved_by: 'uid-0' },
-          { id: 'i3', invoice_number: '2026044', partner_id: 'p1', status: 'issued', kind: 'invoice', issue_date: '2026-11-05', due_date: '2026-12-05',
+          { id: 'i3', invoice_number: '2026044', partner_id: 'p1', status: 'issued', kind: 'invoice', issue_date: '2026-11-05',
+            // Splatnosť ďaleko v budúcnosti: test beží s dnešným dátumom a po splatnosti by appka
+            // faktúru sama označila „po splatnosti" — a tlačidlo Odoslať by tam nebolo vôbec.
+            due_date: '2099-12-05',
             total: 500, vat_regime: 'reverse_charge', sf_invoice_id: 778, sf_environment: 'sandbox', sf_check: 'mismatch',
             sf_check_note: 'Suma v SuperFaktúre je 600,00 €, v appke 500,00 €.', approved_at: '2026-11-05', approved_by: 'uid-0' },
         ],

@@ -78,7 +78,24 @@
 
     const najdlhsie = cakaju[0] ? cakaju[0]._min : null;
 
-    return STEPS.map((s) => {
+    // Čo ku ktorej fáze patrí — konkrétne nábory, inzeráty a ľudia, na ktorých
+    // sa dá kliknúť. Veta „9 náborov beží" bez mien bola slepá ulička.
+    const ludia = (n) => `${n} ${plural(n, 'človek', 'ľudia', 'ľudí')}`;
+    const oPlane = (p, extra) => ({ type: 'plan', id: p.id, label: p.title || 'Nábor bez názvu',
+      sub: [Number(p.headcount) > 0 ? ludia(Number(p.headcount)) : '', p.city || '', extra || ''].filter(Boolean).join(' · ') });
+    const oCloveku = (c, sub, hot) => ({ type: 'candidate', id: c.id, label: c.full_name || 'Kandidát bez mena', sub: sub || '', hot: !!hot });
+    const POLOZKY = {
+      plan: bezia.map(p => oPlane(p)),
+      ad: [...bezInzeratu.map(p => ({ ...oPlane(p, 'bez inzerátu'), hot: true })),
+        // Kanál ide von ako kľúč — pomenuje ho obrazovka (číselník kanálov je inde).
+        ...inzeraty.map(a => ({ type: 'ad', id: a.id, label: a.title || 'Inzerát bez názvu', channel: a.channel || '', sub: a.city || '' }))],
+      call: cakaju.map(c => oCloveku(c, c._min != null ? `čaká ${cas(c._min)}` : '', true)),
+      docs: naDoklady.map(c => oCloveku(c, c.profession || '')),
+      site: pripraveni.map(c => oCloveku(c, c.profession || '')),
+    };
+
+    return STEPS.map((s0) => {
+      const s = { ...s0, items: POLOZKY[s0.key] || [] };
       if (s.key === 'plan') {
         return { ...s, done: bezia.length > 0, urgent: 0, count: bezia.length,
           detail: bezia.length

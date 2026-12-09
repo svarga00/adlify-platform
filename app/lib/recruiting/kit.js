@@ -230,10 +230,11 @@
     const gapCount = st.reduce((s, c) => s + c.gaps, 0);
 
     if (gapCount) {
+      const co = gapList(rows).slice(0, 4).map(g => g.label.toLowerCase()).join(', ');
       out.push({ key: 'gaps', done: false,
-        text: `Doplniť ${gapCount} ${plural(gapCount, 'údaj', 'údaje', 'údajov')} `
-          + `označených ${CHYBA} (sadzba, nástup, trvanie)`,
-        why: 'Inzerát s nedoplnenou sadzbou priťahuje telefonáty, na ktoré sa nedá odpovedať.' });
+        text: `V textoch ${plural(gapCount, 'ostalo', 'ostali', 'ostalo')} ${gapCount} ${plural(gapCount, 'nedoplnené miesto', 'nedoplnené miesta', 'nedoplnených miest')}`
+          + (co ? ` (${co})` : ''),
+        why: 'Doplňte údaj v zhrnutí a pregenerujte, alebo ich nechajte z textov vynechať.' });
     }
     if (!Number(plan.offer_rate)) {
       out.push({ key: 'rate', done: false, text: 'Doplniť ponúkanú sadzbu do náboru',
@@ -263,8 +264,10 @@
   const FACTS = [
     { key: 'position', title: 'Pozícia', must: true },
     { key: 'place', title: 'Miesto', must: true },
-    { key: 'project', title: 'Projekt', must: true,
-      hint: 'Čo sa stavia. Toto odlišuje konkrétnu stavbu od „niekde v Nemecku".' },
+    // Projekt nie je povinný: keď ho nevieme, texty stavbu vynechajú. Ale
+    // oplatí sa — konkrétna stavba zaberá lepšie než „niekde v Nemecku".
+    { key: 'project', title: 'Projekt',
+      hint: 'Čo sa stavia — nepovinné, ale inzerát s konkrétnou stavbou zaberá lepšie.' },
     { key: 'form', title: 'Forma spolupráce', must: true },
     { key: 'condition', title: 'Podmienka', hint: 'Napríklad vlastné náradie.' },
     { key: 'housing', title: 'Ubytovanie' },
@@ -324,11 +327,172 @@
     return (bez.length === c.length ? [...c, phrase] : bez).join(', ');
   }
 
+  /**
+   * Poznámka namiesto údaja — „(stavba v zadaní nie je)", „neuvedené", „—".
+   * Model ju kedysi písal do zhrnutia; nie je to údaj a do textov nepatrí.
+   */
+  function isNote(v) {
+    const t = String(v || '').trim();
+    if (!t) return false;
+    if (/^[-–—?.\s]+$/.test(t)) return true;
+    const bez = t.replace(/^[(\[]\s*|\s*[)\]]\.?$/g, '');
+    return /^(?:nie je|nie sú|neuveden|nezadan|neznám|nevieme|bez údaj|chýba)/i.test(bez)
+      // Veta o zadaní je poznámka len v zátvorke — inak môže byť súčasťou skutočného údaja.
+      || (/^[(\[]/.test(t) && /(?:v zadaní|zo zadania)[^.]*(?:nie je|nie sú|chýba|nevyplýva)/i.test(bez));
+  }
+
   function factsState(analysis = {}) {
     return FACTS.map(f => {
-      const body = String((analysis && analysis[f.key]) || '');
+      const raw = String((analysis && analysis[f.key]) || '');
+      const body = isNote(raw) ? '' : raw;
       return { ...f, body, filled: body.trim().length > 0, gaps: gaps(body) };
     });
+  }
+
+  /**
+   * Čo ešte treba vedieť, aby sa podklady dali pripraviť bez dopĺňania:
+   * povinné údaje zhrnutia, ktoré chýbajú alebo majú značku.
+   * @returns {{ ok: boolean, missing: {key,title}[] }}
+   */
+  function mustState(analysis = {}) {
+    const missing = factsState(analysis).filter(f => f.must && (!f.filled || f.gaps)).map(f => ({ key: f.key, title: f.title }));
+    return { ok: missing.length === 0, missing };
+  }
+
+  // ── Nedoplnené miesta v textoch ──────────────────────────────────────────
+  /** Čo pred značkou stojí — „Denný rozpočet: [XX]" → „Denný rozpočet". */
+  function gapLabel(body, at) {
+    const pred = String(body || '').slice(Math.max(0, at - 90), at);
+    const riadok = pred.split(/\n/).pop();
+    const m = riadok.match(/([^.!?:;,\-–•*]{3,60}):\s*$/);
+    if (m) return m[1].replace(/^[\s\-–•*]+/, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    // Bez štítku napovie to, čo za značkou nasleduje: „[XX] €/h" je sadzba.
+    const po = String(body || '').slice(at + CHYBA.length, at + CHYBA.length + 14);
+    if (/^\s*(?:€|eur)\s*\/\s*h|^\s*€\/hod/i.test(po)) return 'sadzba';
+    if (/^\s*(?:€|eur)/i.test(po)) return 'suma';
+    if (/^\s*t[ýy][žz]d/i.test(po)) return 'trvanie';
+    const text = (riadok.split(/[.!?]/).pop() || '').replace(/^[\s\-–•*]+/, '').replace(/\s+/g, ' ').trim();
+    if (text.length >= 6) return text.slice(-40);
+    // „Aká je to stavba? [XX]" — chýba odpoveď na otázku, tak ju pomenuje otázka.
+    const q = riadok.match(/([^.!?\n]{6,60})\?\s*$/);
+    if (q) return q[1].replace(/^[\s\-–•*]+/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+    return 'údaj';
+  }
+
+  /**
+   * Zoznam toho, čo v textoch chýba — slovami, nie počtom.
+   * @returns {{ label: string, count: number, where: string[] }[]}  zoradené od najčastejšieho
+   */
+  function gapList(rows = []) {
+    const by = new Map();
+    for (const r of rows || []) {
+      if (!r || r.archived_at) continue;
+      const body = text(r);
+      const kde = (channel(r.channel) || {}).title || r.channel;
+      let i = 0;
+      while ((i = body.indexOf(CHYBA, i)) !== -1) {
+        const l = gapLabel(body, i);
+        const k = l.toLowerCase();
+        if (!by.has(k)) by.set(k, { label: l, count: 0, where: [] });
+        const g = by.get(k); g.count++;
+        if (kde && !g.where.includes(kde)) g.where.push(kde);
+        i += CHYBA.length;
+      }
+    }
+    return [...by.values()].sort((a, b) => b.count - a.count);
+  }
+
+  /**
+   * Vynechá z textu to, čo sa nevie: riadok „Stavba: [XX]" zmizne celý,
+   * z odseku zmizne veta so značkou. Inzerát bez jednej vety je lepší než
+   * inzerát s „[XX]".
+   */
+  function dropGaps(body) {
+    const s = String(body || '');
+    if (!s.includes(CHYBA)) return s;
+    const out = [];
+    for (const line of s.split('\n')) {
+      if (!line.includes(CHYBA)) { out.push(line); continue; }
+      // Odrážka alebo „štítok: [XX]" — preč celý riadok.
+      if (/^\s*(?:[-–•*]|\d+[.)])\s/.test(line) || /^[^.!?]{0,80}:\s*\[XX\][^.!?]{0,40}[.!?]?\s*$/.test(line)) continue;
+      // Otázka, ktorej odpoveď je len značka („Aká je to stavba? [XX]") — preč
+      // aj s otázkou. Otázka bez odpovede v inzeráte je horšia než žiadna.
+      if (/\?\s*\[XX\][.!]?\s*$/.test(line) && !/[.!]\s+\S[^?]*\?\s*\[XX\]/.test(line)) continue;
+      // Samotná značka na riadku pod otázkou — preč aj tá otázka nad ňou.
+      if (/^\s*\[XX\][.!]?\s*$/.test(line)) {
+        if (out.length && /\?\s*$/.test(out[out.length - 1])) out.pop();
+        continue;
+      }
+      // V odseku najprv preč samotné „Štítok: [XX]" — veta okolo ostáva.
+      const bez = line.replace(/[A-ZÀ-Ž][^.!?:\n]{1,50}:\s*\[XX\][.,;]?\s*/g, '');
+      if (!bez.includes(CHYBA)) { if (bez.trim()) out.push(bez.replace(/\s+$/, '')); continue; }
+      // Čo ostalo: preč celé vety so značkou.
+      const vety = bez.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [bez];
+      const zvysok = vety.filter(v => !v.includes(CHYBA)).join('').replace(/\s+$/, '');
+      if (zvysok.trim()) out.push(zvysok);
+    }
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
+  }
+
+  /**
+   * Čo je s podkladmi na rade — jedna vec, vždy s tým, čo presne spraviť.
+   * Poradie je poradie práce: zadanie → príprava → povinné údaje →
+   * pregenerovanie po zmene → nedoplnené miesta → hotovo.
+   *
+   * @param {Object} plan  nábor (brief, analysis, analyzed_at)
+   * @param {Array}  rows  texty po kanáloch
+   * @returns {{ key, title, what, why?, hot?, field?, labels? }}
+   */
+  function nextStep(plan = {}, rows = []) {
+    const a = (plan && plan.analysis) || {};
+    const brief = String((plan && plan.brief) || '').trim();
+    const zive = (rows || []).filter(r => r && !r.archived_at);
+    if (!brief) {
+      return { key: 'brief', title: 'Napíšte zadanie',
+        what: 'Stačí pár viet vlastnými slovami: čo sa robí, kde, koľko ľudí, sadzba a odkedy.',
+        why: 'Zo zadania appka pripraví zhrnutie zákazky aj texty do všetkých kanálov.' };
+    }
+    if (!plan.analyzed_at && !zive.length) {
+      return { key: 'prepare', title: 'Pripravte podklady',
+        what: 'Zadanie je napísané. Jedným klikom z neho vznikne zhrnutie zákazky a texty do všetkých kanálov.' };
+    }
+    const must = mustState(a);
+    if (!must.ok) {
+      const n = must.missing.length;
+      return { key: 'must', hot: true, field: must.missing[0].key,
+        title: `${plural(n, 'Doplňte', 'Doplňte', 'Doplňte')} ${n} ${plural(n, 'údaj', 'údaje', 'údajov')}: ${must.missing.map(m => m.title.toLowerCase()).join(', ')}`,
+        what: 'Bez nich sa inzerát nedá zverejniť. Vyplňte ich v zhrnutí zákazky a kliknite Pregenerovať — dostanú sa do všetkých textov naraz.' };
+    }
+    const zmenene = a._dirty === true || (typeof a._brief === 'string' && a._brief.trim() !== brief);
+    if (zmenene) {
+      return { key: 'regen', title: 'Pregenerujte podklady',
+        what: 'Zadanie, zhrnutie alebo doplnky ste od poslednej prípravy zmenili — texty sú ešte podľa starého.' };
+    }
+    const g = gapList(zive);
+    const pocet = g.reduce((x, y) => x + y.count, 0);
+    if (pocet) {
+      return { key: 'gaps', labels: g.map(x => x.label),
+        title: `V textoch ${plural(pocet, 'ostalo', 'ostali', 'ostalo')} ${pocet} ${plural(pocet, 'nedoplnené miesto', 'nedoplnené miesta', 'nedoplnených miest')}`,
+        what: `Appka nevedela: ${g.slice(0, 4).map(x => x.label.toLowerCase()).join(', ')}${g.length > 4 ? ' a ďalšie' : ''}. `
+          + 'Nechajte to z textov vynechať — inzerát bude bez tých viet — alebo odpovedzte na otázky nižšie a pregenerujte.' };
+    }
+    const st = state(zive);
+    const hotove = st.filter(c => c.ready).length;
+    if (hotove < st.length) {
+      const chyba = st.filter(c => !c.ready).map(c => c.title);
+      return { key: 'channels', title: `${hotove} z ${st.length} kanálov ${plural(hotove, 'je hotový', 'sú hotové', 'je hotových')}`,
+        what: `Ešte chýbajú texty: ${chyba.slice(0, 4).join(', ')}${chyba.length > 4 ? ' a ďalšie' : ''}. Pregenerovanie ich dopíše.` };
+    }
+    return { key: 'done', title: 'Podklady sú hotové',
+      what: 'Texty môžete skopírovať do kanálov. Každý blok má vlastné tlačidlo Kopírovať.' };
+  }
+
+  /** Otázky, na ktoré by pomohla odpoveď: čo sa appka pýta + na čo už kolega odpovedal. */
+  function questions(analysis = {}) {
+    const ans = (analysis && analysis._answers) || {};
+    const ask = Array.isArray(analysis && analysis._ask) ? analysis._ask.map(q => String(q || '').trim()).filter(Boolean) : [];
+    const odpovedane = Object.keys(ans).filter(q => String(ans[q] || '').trim() && !ask.includes(q));
+    return [...ask, ...odpovedane].map(q => ({ q, a: String(ans[q] || '') }));
   }
 
   function plural(n, one, few, many) {
@@ -341,7 +505,7 @@
   const API = {
     CHYBA, CHANNELS, BLOCKS, FACTS,
     channel, blocks, blockDef, gaps, channelState, state, summary, checklist,
-    factsState, plural, isoDatum, trvanie, trvanieText, hasItem, toggleItem,
+    factsState, mustState, isNote, gapList, gapLabel, dropGaps, nextStep, questions, plural, isoDatum, trvanie, trvanieText, hasItem, toggleItem,
   };
   if (typeof window !== 'undefined') window.DanubraKit = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

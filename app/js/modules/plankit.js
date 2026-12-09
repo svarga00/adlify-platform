@@ -48,14 +48,20 @@
       const ch = K.checklist(plan, this.rowsFor());
       const nehotove = ch.filter(x => !x.done);
 
+      const krok = K.nextStep(plan, this.rowsFor());
+      const co = K.gapList(this.rowsFor());
       return `
+        ${this.stepsHtml(plan, krok)}
         ${this.briefHtml(plan)}
+        ${this.asksHtml(plan)}
         ${this.factsHtml(plan)}
         ${this.extrasHtml(plan)}
+        ${this.goHtml(plan, krok)}
 
         <div class="form-section" id="plan-kanaly">Podklady po kanáloch
           ${Help.btn('card.kit.channels', { size: 13 })}</div>
-        <div class="kit-sum kit-${sum.tone}">${UI.esc(sum.text)}</div>
+        <div class="kit-sum kit-${sum.tone}">${UI.esc(sum.text)}${co.length ? `<span class="kit-sum-co"> — ${UI.esc(co.slice(0, 4).map(g => g.label.toLowerCase()).join(', '))}</span>
+          ${K.mustState(plan.analysis || {}).ok ? `<button class="link-inline" onclick="Kit.dropGaps('${plan.id}')">Vynechať z textov</button>` : ''}` : ''}</div>
         ${st.map(c => this.channelHtml(c)).join('')}
 
         <div class="form-section">Kde sme inzerovali
@@ -74,6 +80,170 @@
                 ${UI.esc(x.why)}</span>` : ''}
             </span>
           </div>`).join('')}`;
+    },
+
+    // ── Postup: kde som a čo je na rade ───────────────────────────────────
+    /**
+     * Štyri kroky v jednom riadku. Hotový má fajku, ten na rade je zvýraznený —
+     * aby bolo na prvý pohľad jasné, čo appka čaká a čo už má.
+     */
+    stepsHtml(plan, krok) {
+      const a = plan.analysis || {};
+      const maZadanie = !!String(plan.brief || '').trim();
+      const maPodklady = !!plan.analyzed_at || this.assets.length > 0;
+      const udajeOk = K.mustState(a).ok;
+      const hotove = krok.key === 'done';
+      const NA_RADE = { brief: 1, prepare: 3, must: 2, regen: 3, gaps: 4, channels: 3, done: 4 };
+      const teraz = NA_RADE[krok.key] || 1;
+      const kroky = [
+        [1, 'Zadanie', 'čo o zákazke viete', maZadanie, 'plan-brief'],
+        [2, 'Zhrnutie', 'skontrolujte údaje s hviezdičkou', maPodklady && udajeOk, 'plan-zhrnutie'],
+        [3, maPodklady ? 'Pregenerovať' : 'Pripraviť', 'appka napíše texty', maPodklady && !['regen', 'must', 'channels'].includes(krok.key), 'plan-go'],
+        [4, 'Kanály', 'skopírovať a zverejniť', hotove, 'plan-kanaly'],
+      ];
+      return `<div class="kit-steps" role="list">${kroky.map(([n, nazov, popis, ok, kam]) => `
+        <button type="button" role="listitem" class="kit-step${ok ? ' is-done' : ''}${n === teraz ? ' is-now' : ''}" onclick="Kit.scrollTo('${kam}')">
+          <span class="kit-step-n">${ok ? Icon('check', 14) : n}</span>
+          <span class="kit-step-t"><b>${UI.esc(nazov)}</b><small>${UI.esc(popis)}</small></span>
+        </button>`).join('')}</div>`;
+    },
+    scrollTo(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    /** Posun na pole zhrnutia, ktoré chýba — a kurzor rovno doň. */
+    focusFact(key) {
+      const el = document.querySelector(`.kit-facts [data-fact="${key}"]`) || document.querySelector('.kit-facts .has-gap input');
+      if (!el) return this.scrollTo('plan-zhrnutie');
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.focus();
+    },
+
+    /** Čo je s podkladmi na rade — tlačidlo k vete (pre vetu hore aj pre riadok pod doplnkami). */
+    stepAction(plan, krok) {
+      const id = plan.id;
+      return ({
+        brief: { label: 'Napísať zadanie', ico: 'edit', onclick: 'Kit.focusBrief()' },
+        prepare: { label: 'Pripraviť podklady', ico: 'zap', onclick: `Kit.analyze('${id}')` },
+        must: { label: 'Doplniť v zhrnutí', ico: 'edit', onclick: `Kit.focusFact('${krok.field || ''}')` },
+        regen: { label: 'Pregenerovať podklady', ico: 'repeat', onclick: `Kit.analyze('${id}', { regen: true })` },
+        gaps: { label: 'Vynechať z textov', ico: 'check', onclick: `Kit.dropGaps('${id}')` },
+        channels: { label: 'Pregenerovať podklady', ico: 'repeat', onclick: `Kit.analyze('${id}', { regen: true })` },
+        done: { label: 'Prejsť na texty', ico: 'chevron', onclick: "Kit.scrollTo('plan-kanaly')" },
+      })[krok.key] || null;
+    },
+
+    /**
+     * Riadok s hlavným tlačidlom pod zhrnutím a doplnkami. Predtým bolo
+     * Pregenerovať len hore pri zadaní — po úprave zhrnutia sa k nemu bolo
+     * treba vracať.
+     */
+    goHtml(plan, krok) {
+      const maPodklady = !!plan.analyzed_at || this.assets.length > 0;
+      if (!String(plan.brief || '').trim()) return '<div id="plan-go"></div>';
+      const must = K.mustState(plan.analysis || {});
+      const veta = !maPodklady ? 'Zo zadania vznikne zhrnutie aj texty do všetkých kanálov.'
+        : !must.ok ? `Najprv doplňte v zhrnutí: ${must.missing.map(m => m.title.toLowerCase()).join(', ')}. Inak v textoch ostanú prázdne miesta.`
+          : 'Všetko potrebné je vyplnené — texty vzniknú hotové, bez dopĺňania. Čo ste sami upravili alebo schválili, ostane.';
+      return `<div class="kit-go${must.ok || !maPodklady ? '' : ' is-wait'}" id="plan-go">
+        <button class="btn btn-primary" onclick="Kit.analyze('${plan.id}'${maPodklady ? ', { regen: true }' : ''})">
+          ${Icon(maPodklady ? 'repeat' : 'zap', 15)} ${maPodklady ? 'Pregenerovať podklady' : 'Pripraviť podklady'}</button>
+        <span>${UI.esc(veta)}</span>
+      </div>`;
+    },
+
+    // ── Otázky, na ktoré by pomohla odpoveď ───────────────────────────────
+    /**
+     * Čo appka v zadaní nenašla a inzerátu by pomohlo. Nepovinné: bez odpovede
+     * texty o tom mlčia, s odpoveďou sa pri pregenerovaní dostane do textov.
+     */
+    asksHtml(plan) {
+      const qs = K.questions(plan.analysis || {});
+      if (!qs.length) return '';
+      const bez = qs.filter(x => !x.a.trim()).length;
+      return `
+        <div class="form-section">Čo by textom pomohlo — nepovinné${UI.tip('Veci, ktoré appka v zadaní nenašla (aká je to stavba, kedy sa ráno začína, koľko stojí ubytovanie…). Odpoveď sa pri pregenerovaní dostane do textov. Bez odpovede appka o tom v textoch nepíše — nič tam neostane nedoplnené.')}</div>
+        <p class="kit-note" style="margin:-4px 0 10px;">${bez ? `${bez} ${Shell.plural(bez, 'otázka', 'otázky', 'otázok')} bez odpovede. ` : ''}Odpovedzte, len ak to viete.
+          Čo necháte prázdne, sa z textov jednoducho vynechá.</p>
+        <div class="kit-asks">${qs.map((x, i) => `
+          <label class="kit-ask"><span>${UI.esc(x.q)}</span>
+            <input value="${UI.esc(x.a)}" placeholder="neviem — vynechať" data-ask="${i}"
+              onchange="Kit.saveAnswer('${plan.id}', this.dataset.q, this.value)" data-q="${UI.esc(x.q)}"></label>`).join('')}</div>`;
+    },
+
+    async saveAnswer(planId, question, value) {
+      const p = Hire.plans.find(x => x.id === planId);
+      const prev = (p && p.analysis) || {};
+      const answers = { ...(prev._answers || {}) };
+      const v = String(value || '').trim();
+      if (v) answers[question] = v; else delete answers[question];
+      const next = { ...prev, _answers: answers, _dirty: true };
+      const { error } = await DB.update('recruitment_plans', planId, { analysis: next });
+      if (error) return UI.toast('Chyba: ' + error.message, 'err');
+      if (p) p.analysis = next;
+      UI.toast(v ? 'Uložené — pri pregenerovaní sa to dostane do textov' : 'Odpoveď zmazaná', 'ok');
+      Danubra.renderRoute();
+    },
+
+    /**
+     * Vynechá z textov nedoplnené miesta (značky). Riadok „Stavba: [XX]" zmizne,
+     * zvyšok textu ostane. Staré verzie sa nemažú — idú do archívu.
+     */
+    async dropGaps(planId, potvrdene) {
+      const plan = Hire.plans.find(x => x.id === planId) || {};
+      if (!K.mustState(plan.analysis || {}).ok) {
+        return UI.toast('Najprv doplňte v zhrnutí povinné údaje — inak by z inzerátu zmizla napríklad sadzba', 'err');
+      }
+      const zle = this.assets.filter(a => !a.archived_at && K.gaps(a.body));
+      if (!zle.length) return UI.toast('V textoch nie je nič nedoplnené', 'ok');
+      const co = K.gapList(zle);
+      if (!potvrdene) {
+        return UI.modal('Vynechať nedoplnené miesta z textov?', `
+          <p class="modal-lead">Appka nevedela: <b>${UI.esc(co.map(g => g.label.toLowerCase()).join(', '))}</b>.
+            Z ${zle.length} ${Shell.plural(zle.length, 'textu', 'textov', 'textov')} zmizne len tá veta alebo riadok, zvyšok ostane.</p>
+          <ul class="clean" style="font-size:13.5px;line-height:1.7;margin:0 0 6px;">
+            <li>${Icon('check', 13)} Texty budú hneď použiteľné, bez dopĺňania.</li>
+            <li>${Icon('lock', 13)} Pôvodné verzie sa nemažú — odložia sa do archívu.</li>
+            <li>${Icon('info', 13)} Ak údaj neskôr zistíte, odpovedzte na otázku a pregenerujte.</li>
+          </ul>
+          <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="UI.closeModal()">Zrušiť</button>
+            <button class="btn btn-primary" onclick="UI.closeModal();Kit.dropGaps('${planId}', true)">${Icon('check')} Vynechať</button>
+          </div>`);
+      }
+      let hotovo = 0;
+      for (const old of zle) {
+        const body = K.dropGaps(old.body);
+        // Na jedno miesto smie byť len jeden živý text — najprv starý do archívu, potom nový.
+        const { error: e1 } = await DB.update('plan_assets', old.id, { archived_at: new Date().toISOString() });
+        if (e1) { UI.toast('Chyba: ' + e1.message, 'err'); break; }
+        this.assets = this.assets.filter(x => x.id !== old.id);
+        if (body.trim()) {
+          const { data, error } = await DB.insert('plan_assets', { plan_id: planId, channel: old.channel, block: old.block, title: old.title,
+            body, source: old.source || 'ai', approved_at: old.approved_at || null, created_by: Danubra.user?.id || null });
+          if (error) {
+            // Nový sa nezapísal — starý sa vráti, nábor neostane bez textu.
+            await DB.update('plan_assets', old.id, { archived_at: null });
+            this.assets.push(old);
+            UI.toast('Chyba: ' + error.message, 'err'); break;
+          }
+          if (data) this.assets.push(data);
+        }
+        hotovo++;
+      }
+      // Aj v zhrnutí: poznámka alebo značka v nepovinnom poli nie je údaj.
+      const a = { ...(plan.analysis || {}) };
+      let zmena = false;
+      for (const f of K.FACTS) {
+        const v = String(a[f.key] || '');
+        if (!f.must && v && (K.isNote(v) || K.gaps(v))) { a[f.key] = K.isNote(v) ? '' : K.dropGaps(v); zmena = true; }
+      }
+      if (zmena) {
+        const { error } = await DB.update('recruitment_plans', planId, { analysis: a });
+        if (!error && plan.id) plan.analysis = a;
+      }
+      UI.toast(`Hotovo — ${hotovo} ${Shell.plural(hotovo, 'text je', 'texty sú', 'textov je')} bez nedoplnených miest`, 'ok');
+      Danubra.renderRoute();
     },
 
     /** Posun na zadanie. Z vety „čo spraviť" sa musí dať ísť tam, kde sa píše. */
@@ -101,7 +271,7 @@
       const zmeneneZhrnutie = maPodklady && a._dirty === true;
       const zmenene = zmeneneZadanie || zmeneneZhrnutie;
       return `
-        <div class="form-section">Zadanie — čo o zákazke vieme
+        <div class="form-section" id="plan-zadanie">Zadanie — čo o zákazke vieme
           ${Help.btn('card.kit.brief', { size: 13 })}</div>
         <div class="kit-brief">
           <textarea id="plan-brief" rows="${brief ? 8 : 5}"
@@ -139,24 +309,22 @@
     },
 
     // ── Zhrnutie zákazky ──────────────────────────────────────────────────
-    factsHtml(plan) {
+factsHtml(plan) {
       const facts = K.factsState(plan.analysis || {});
-      const chyba = facts.filter(f => f.must && !f.filled).length;
-      const gaps = facts.reduce((s, f) => s + f.gaps, 0);
+      const chybaju = facts.filter(f => f.must && (!f.filled || f.gaps));
       return `
-        <div class="form-section">Zhrnutie zákazky
+        <div class="form-section" id="plan-zhrnutie">Zhrnutie zákazky
           ${Help.btn('card.kit.facts', { size: 13 })}</div>
-        ${chyba || gaps ? `<div class="warnbox kit-missing" style="margin-bottom:10px;">
+        ${chybaju.length ? `<div class="warnbox kit-missing" style="margin-bottom:10px;">
           ${Icon('alert', 14)}
           <div>
-            <b>Appka nenašla v zadaní: ${UI.esc(facts.filter(f => (f.must && !f.filled) || f.gaps)
-              .map(f => f.title.toLowerCase()).join(', '))}.</b>
-            <span>Doplňte to priamo tu do poľa (prepíšte ${K.CHYBA}) a kliknite na Pregenerovať —
-              údaj sa dostane do všetkých textov naraz.</span>
+            <b>Chýba: ${UI.esc(chybaju.map(f => f.title.toLowerCase()).join(', '))}.</b>
+            <span>Vyplňte to tu a kliknite Pregenerovať — údaj sa dostane do všetkých textov naraz.</span>
           </div>
-          ${plan.analyzed_at ? `<button class="btn btn-primary btn-sm"
-            onclick="Kit.analyze('${plan.id}', { regen: true })">${Icon('repeat', 14)} Pregenerovať</button>` : ''}
+          <button class="btn btn-outline btn-sm" onclick="Kit.focusFact('${chybaju[0].key}')">${Icon('edit', 14)} Doplniť</button>
         </div>` : ''}
+        <p class="kit-note" style="margin:-4px 0 10px;">Polia s hviezdičkou sú povinné — bez nich sa inzerát nedá zverejniť.
+          Ostatné môžu ostať prázdne; čo v nich nie je, appka v textoch nespomenie.</p>
         <div class="kit-facts">
           ${facts.map(f => this.factField(plan, f)).join('')}
         </div>`;
@@ -256,9 +424,9 @@
           </div>
         </div>`;
       }
-      return `<label class="kit-fact${chyba && f.gaps ? ' has-gap' : ''}">${zahlavie}
+      return `<label class="kit-fact${chyba ? ' has-gap' : ''}">${zahlavie}
         <input data-fact="${f.key}" value="${UI.esc(f.body)}"
-          placeholder="${UI.esc(f.hint || '')}"
+          placeholder="${UI.esc(f.hint || (f.must ? 'povinné' : 'nepovinné'))}"
           onchange="Kit.saveFact('${plan.id}','${f.key}',this.value)">
       </label>`;
     },
@@ -293,7 +461,8 @@
     channelHtml(c) {
       const isOpen = this.open === c.key;
       const TONE = { hotove: 'green', doplnit: 'amber', rozrobene: 'blue', prazdne: 'gray' };
-      const LABEL = { hotove: 'hotové', doplnit: `treba doplniť ${c.gaps}`,
+      const co = c.gaps ? K.gapList(c.blocks.map(b => b.row).filter(Boolean)).map(g => g.label.toLowerCase()).slice(0, 3).join(', ') : '';
+      const LABEL = { hotove: 'hotové', doplnit: `chýba: ${co || c.gaps}`,
         rozrobene: `${c.done} z ${c.total}`, prazdne: 'prázdne' };
       return `
         <div class="acc${c.ready ? ' acc-done' : ''}">

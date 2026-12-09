@@ -44,6 +44,10 @@ const MODEL = process.env.CLAUDE_MODEL_TEXT || 'claude-sonnet-5-5';
 
 // Značka pre údaj, ktorý sa ešte nevie. Musí sedieť s `lib/recruiting/kit.js`.
 const CHYBA = '[XX]';
+const K = require('../../app/lib/recruiting/kit.js');
+// Údaje, bez ktorých sa inzerát nedá zverejniť. Len pri nich má značka zmysel —
+// všetko ostatné, čo sa nevie, sa z textov vynechá.
+const MUST = K.FACTS.filter(f => f.must).map(f => f.key);
 
 // Kanály a bloky — musia sedieť s `lib/recruiting/kit.js`. Keď sa tam niečo
 // pridá, model o tom nevie, kým sa to nedopíše aj sem; preto je zoznam krátky
@@ -67,7 +71,11 @@ const FACT_POPIS = {
   start: 'Dátum nástupu, len dátum v tvare RRRR-MM-DD. Čas začiatku práce sem nepatrí '
     + '(ten patrí do condition). Keď dátum nie je, ' + CHYBA + '.',
   duration: 'Trvanie zákazky: „N týždňov" alebo „dlhodobá". Keď nie je známe, ' + CHYBA + '.',
-  condition: 'Podmienky práce — aj čas začiatku práce, sobota, náradie, jazyk.',
+  condition: 'Podmienky práce — aj čas začiatku práce, sobota, náradie, jazyk. Len to, čo v zadaní je; '
+    + 'nič s ' + CHYBA + '.',
+  project: 'Čo sa stavia a v akom je to stave — len keď to v zadaní alebo v odpovediach je. '
+    + 'Inak pole vynechaj úplne: žiadna poznámka, žiadne ' + CHYBA + '.',
+  housing: 'Ubytovanie — len čo je v zadaní, doplnkoch alebo odpovediach. Inak vynechaj.',
   rate: 'Sadzba pre živnostníka €/h — nie sadzba odberateľa.',
 };
 
@@ -160,8 +168,10 @@ const SCHEMA = {
       },
       ask: {
         type: 'array',
-        description: 'Konkrétne otázky, ktoré treba položiť odberateľovi, aby sa doplnilo '
-          + CHYBA + '. Najviac päť, krátko.',
+        description: 'Čo by inzerátu pomohlo a v zadaní nie je (aká je to stavba, čo už stojí, '
+          + 'kedy sa ráno začína, koľko stojí ubytovanie…). Krátke otázky po slovensky, najviac päť. '
+          + 'Nepýtaj sa na to, čo už vieš zo zadania, zo zhrnutia alebo z odpovedí kolegu. '
+          + 'Prázdne pole je správna odpoveď, keď nič podstatné nechýba.',
         items: { type: 'string' },
       },
     required: ['facts', 'blocks'],
@@ -175,11 +185,19 @@ priprav podklady na nábor.
 ČO JE NAJDÔLEŽITEJŠIE
 - Nástup je dátum, trvanie je počet týždňov alebo „dlhodobá" — dve rôzne veci.
   Čas začiatku práce (napríklad 6:30) patrí do podmienok, nie k nástupu.
-- Nevymýšľaj si. Sadzbu, dátum nástupu, dĺžku práce ani nič iné, čo v zadaní
-  nie je, nedoplňuj — napíš presne ${CHYBA}. Radšej päť ${CHYBA} než jedno
-  vymyslené číslo.
-- Konkrétna stavba predáva, „niekde v Nemecku" nie. Vypichni, čo sa stavia, čo
-  už stojí a čo je na rade.
+- Nevymýšľaj si. Čo v zadaní, v zhrnutí, v doplnkoch ani v odpovediach kolegu
+  nie je, nedoplňuj.
+- Značku ${CHYBA} píš LEN za tieto údaje, keď ich nevieš: sadzba pre
+  živnostníka, dátum nástupu, trvanie zákazky, pozícia, miesto. Bez nich sa
+  inzerát nedá zverejniť a kolega ich doplní.
+- VŠETKO OSTATNÉ, čo nevieš, VYNECHAJ — celú vetu, odrážku alebo riadok. Nikdy
+  nepíš „Stavba: ${CHYBA}", „Rozsah diela: ${CHYBA}", „upresníme", „v zadaní
+  nie je" ani prázdny štítok. Keď nevieš, aká je to stavba, čo už stojí, kedy
+  sa ráno začína, koľko stojí ubytovanie alebo kto dodáva materiál, text o tom
+  jednoducho mlčí. Hotový text sa má dať skopírovať a zverejniť bez úprav.
+- Keď stavbu poznáš, vypichni ju: konkrétna stavba predáva, „niekde v Nemecku"
+  nie. Keď ju nepoznáš, píš o práci a podmienkach, ktoré poznáš.
+- Otázku do FAQ, na ktorú nevieš odpovedať, vôbec nepíš.
 - Žiadne emoji. Žiadne superlatívy. Toto čítajú remeselníci, nie marketéri.
 - Kandidátom vykáme. Otázky do telefonátu aj texty inzerátov píš vo vykaní
   („Máte živnosť?", „Ponúkame Vám…"), nikdy nie tykaním.
@@ -205,7 +223,8 @@ fb_cz/fb_sk: short (do skupín, 5 riadkov), long (na firemnú stránku),
   urgent (keď treba obsadiť hneď)
 ads_cz/ads_sk: primary1, primary2 (primárne texty), headlines (tri, každý na
   vlastnom riadku), description (jeden riadok), setup (cielenie, denný
-  rozpočet, formáty, tlačidlo — a pripomienka priznať kategóriu Zamestnanie)
+  rozpočet — použi sumu z časti „Čo o nábore vieme z appky", formáty, tlačidlo
+  — a pripomienka priznať kategóriu Zamestnanie)
 images: p_1x1, p_4x5, p_9x16 (fotorealistické prompty bez textu v obrázku),
   pt_1x1, pt_4x5, pt_9x16 (to isté, ale s nápisom v obrázku — tmavomodrá
   #0E2A47 a oranžová #EF771D, bez loga a bez názvu firmy), canva (texty, ktoré
@@ -235,7 +254,15 @@ PRAVIDLÁ, KTORÉ PLATIA V TOMTO BIZNISE
   rizikách, čo treba vopred: oznámenie Handwerkskammer podľa §9 HwO, A1,
   certifikát EN ISO 9606-1.`;
 
-async function analyze(brief, plan, supplier, trades) {
+/** Denný rozpočet platenej reklamy: z rozpočtu náboru (na 14 dní), inak z mesačného v Nastaveniach. */
+function dailyBudget(plan, marketing) {
+  const zNaboru = Number(plan && plan.budget) > 0 ? Number(plan.budget) / 14 : 0;
+  const zNastaveni = Number(marketing && marketing.monthly_budget) > 0 ? Number(marketing.monthly_budget) / 30 : 0;
+  const n = Math.round(zNaboru || zNastaveni || 10);
+  return Math.max(5, Math.min(200, n));
+}
+
+async function analyze(brief, plan, supplier, trades, marketing) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error('Chýba ANTHROPIC_API_KEY');
 
@@ -248,6 +275,7 @@ async function analyze(brief, plan, supplier, trades) {
     supplier.name ? `Naša firma: ${supplier.name}` : null,
     supplier.phone ? `Telefón: ${supplier.phone}` : null,
     supplier.email ? `E-mail: ${supplier.email}` : null,
+    `Denný rozpočet platenej reklamy: ${dailyBudget(plan, marketing)} € (na začiatok; po 3 dňoch vyhodnotiť)`,
   ].filter(Boolean).join('\n');
 
   // Zhrnutie zákazky, ako je teraz. Čo v ňom človek doplnil (napríklad
@@ -261,7 +289,7 @@ async function analyze(brief, plan, supplier, trades) {
   const ludske = a._human || {};
   const zhrnutie = FACTS.map((k) => {
     const v = String(a[k] || '').trim();
-    if (!v || v.includes(CHYBA)) return null;
+    if (!v || v.includes(CHYBA) || K.isNote(v)) return null;
     return `${NAZOV[k] || k}: ${v}${ludske[k] ? ' (potvrdil človek)' : ''}`;
   }).filter(Boolean).join('\n');
 
@@ -271,6 +299,11 @@ async function analyze(brief, plan, supplier, trades) {
   const doplnky = [['billing', 'Fakturácia pre živnostníka'], ['benefits', 'Benefity a výhody'],
     ['more', 'Ďalšie podklady a poznámky']]
     .map(([k, l]) => (String(ex[k] || '').trim() ? `${l}: ${String(ex[k]).trim()}` : null))
+    .filter(Boolean).join('\n');
+
+  // Odpovede kolegu na otázky z minulej prípravy — platia rovnako ako zadanie.
+  const odpovede = Object.entries(a._answers || {})
+    .map(([q, v]) => (String(v || '').trim() ? `${q} — ${String(v).trim()}` : null))
     .filter(Boolean).join('\n');
 
   const bloky = Object.entries(BLOCKS)
@@ -297,6 +330,8 @@ async function analyze(brief, plan, supplier, trades) {
           + `hovorí inak, platí zadanie.\n${zhrnutie}\n\n` : '')
         + (doplnky ? 'DOPLNKY OD NÁS — platia. Zapracuj ich do textov tam, kde sa hodia; '
           + `nič k nim nepridávaj a nič nezveličuj.\n${doplnky}\n\n` : '')
+        + (odpovede ? 'ODPOVEDE KOLEGU NA OTÁZKY — platia ako zadanie, zapracuj ich do textov '
+          + `a do zhrnutia (projekt, podmienka, ubytovanie):\n${odpovede}\n\n` : '')
         + `ZADANIE OD KOLEGU:\n${brief}`,
     })),
   });
@@ -336,7 +371,7 @@ async function run(planId, { regen = false } = {}) {
   if (!plan.brief || !plan.brief.trim()) throw new Error('Nábor nemá zadanie');
 
   const { data: cfg } = await supabase
-    .from('danubra_settings').select('supplier').limit(1).maybeSingle();
+    .from('danubra_settings').select('supplier,marketing').limit(1).maybeSingle();
   const supplier = (cfg && cfg.supplier) || {};
 
   // Remeslá z databázy, aby kľúč sedel. Vymyslený kľúč by v appke svietil
@@ -346,7 +381,7 @@ async function run(planId, { regen = false } = {}) {
   const vsetkyRemesla = trades || [];
 
   const out = await analyze(plan.brief, plan,
-    supplier, vsetkyRemesla.filter(t => t.active !== false));
+    supplier, vsetkyRemesla.filter(t => t.active !== false), (cfg && cfg.marketing) || {});
 
   // ── Remeslo, ktoré v zozname nie je ──────────────────────────────────
   // Lixenried: omietkár v zozname nebol, nábor ostal bez remesla a otázky
@@ -414,7 +449,10 @@ async function run(planId, { regen = false } = {}) {
   for (const k of FACTS) {
     let nove = String((out.facts || {})[k] || '').trim();
     if (k === 'start') nove = iso(nove);
-    const stare = String(facts[k] || '').trim();
+    // „(stavba v zadaní nie je)" nie je údaj — pole ostane prázdne a texty o tom mlčia.
+    if (K.isNote(nove) || (!MUST.includes(k) && nove.includes(CHYBA))) nove = '';
+    let stare = String(facts[k] || '').trim();
+    if (!human[k] && (K.isNote(stare) || (!MUST.includes(k) && stare.includes(CHYBA)))) { predtym[k] = stare; facts[k] = ''; stare = ''; }
     if (!nove) continue;
     if (!stare) facts[k] = nove;
     else if (regen && !human[k] && stare !== nove) { predtym[k] = stare; facts[k] = nove; }
@@ -426,7 +464,23 @@ async function run(planId, { regen = false } = {}) {
   // Zhrnutie je od tejto chvíle v súlade s textami.
   facts._dirty = false;
   if (Array.isArray(out.risks) && out.risks.length) facts._risks = out.risks;
-  if (Array.isArray(out.ask) && out.ask.length) facts._ask = out.ask;
+  // Otázky sa prepíšu vždy — aj na prázdny zoznam. Na čo už kolega odpovedal, sa znova nepýta.
+  const zodpovedane = new Set(Object.entries(facts._answers || {}).filter(([, v]) => String(v || '').trim()).map(([q]) => q));
+  facts._ask = (Array.isArray(out.ask) ? out.ask : []).map(q => String(q || '').trim()).filter(q => q && !zodpovedane.has(q)).slice(0, 5);
+
+  // Poistka: keď sú povinné údaje známe, v textoch nemá ostať ani jedna značka.
+  // Čo model napriek pokynom označil (stavba, rozpočet…), sa z textu vynechá.
+  // Keď povinný údaj chýba, značky ostanú — je ich vidieť a appka povie, čo doplniť.
+  const uplne = K.mustState(facts).ok;
+  let vynechane = 0;
+  if (uplne) {
+    for (const [kluc, b] of nove) {
+      if (!b.body.includes(CHYBA)) continue;
+      const cisty = K.dropGaps(b.body);
+      vynechane += K.gaps(b.body);
+      if (cisty.trim()) nove.set(kluc, { ...b, body: cisty }); else nove.delete(kluc);
+    }
+  }
 
   // ── Polia samotného náboru ──────────────────────────────────────────
   // Vyplní sa **len to, čo je prázdne**. Čo človek napísal, zostáva — model
@@ -581,7 +635,8 @@ async function run(planId, { regen = false } = {}) {
     questions: otazky,
     facts: FACTS.filter(k => facts[k]).length,
     risks: (out.risks || []).length,
-    ask: (out.ask || []).length,
+    ask: (facts._ask || []).length,
+    dropped: vynechane,
     model: MODEL,
   };
 }

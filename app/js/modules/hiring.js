@@ -147,6 +147,55 @@
         </span>
         ${k.action && !aktivny ? `<button class="btn btn-outline btn-sm"
           onclick="${k.action.onclick}">${UI.esc(k.action.label)}</button>` : ''}
+        ${this.stepItemsHtml(k)}
+      </div>`;
+    },
+
+    /** Koľko záznamov je pri fáze vidieť hneď; ostatné sú za „Zobraziť ďalšie". */
+    STEP_ITEMS: 5,
+
+    /** Kam vedie „celý zoznam" pri každej fáze. Plány sú na tejto obrazovke. */
+    STEP_MORE: {
+      plan: ['Všetky náborové plány', "Hire.scrollTo('hire-plans')", null],
+      ad: ['Všetky inzeráty', "Danubra.go('ads')", 'ads'],
+      call: ['Všetci kandidáti', "Danubra.go('candidates')", 'candidates'],
+      docs: ['Všetci kandidáti', "Danubra.go('candidates')", 'candidates'],
+      site: ['Živnostníci', "Danubra.go('workers')", 'workers'],
+    },
+
+    scrollTo(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+
+    /**
+     * Čo k fáze patrí — konkrétne nábory, inzeráty a ľudia ako odkazy.
+     * Veta „9 náborov beží" bez mien nikam neviedla: človek musel hľadať
+     * v zozname pod tým, ktoré to sú.
+     */
+    stepItemsHtml(k) {
+      const items = k.items || [];
+      const more = this.STEP_MORE[k.key];
+      const moreOk = more && (!more[2] || Danubra.routeAvailable(more[2]));
+      if (!items.length && !moreOk) return '';
+      const one = (it) => {
+        const sub = [it.type === 'ad' && it.channel && window.DanubraAds
+          ? DanubraAds.channelLabel(it.channel) : '', it.sub].filter(Boolean).join(' · ');
+        return `<span class="flow-item${it.hot ? ' is-hot' : ''}">
+          ${Danubra.link(it.type, it.id, it.label)}
+          ${sub ? `<span class="flow-item-sub">${UI.esc(sub)}</span>` : ''}
+        </span>`;
+      };
+      const first = items.slice(0, this.STEP_ITEMS);
+      const rest = items.slice(this.STEP_ITEMS);
+      return `<div class="flow-items">
+        ${first.map(one).join('')}
+        ${rest.length ? `<details class="flow-rest">
+          <summary>Zobraziť ďalšie (${rest.length})</summary>
+          ${rest.map(one).join('')}
+        </details>` : ''}
+        ${moreOk ? `<button class="link-inline flow-more" onclick="${more[1]}">
+          <span>${UI.esc(more[0])}</span>${Icon('chevron', 13)}</button>` : ''}
       </div>`;
     },
 
@@ -297,7 +346,7 @@
       const otvorene = this.plans.filter(p => this.OPEN.includes(p.status)).length;
       const today = Danubra._dayISO();
       const sched = this.weekSchedule();
-      return `<div class="form-section">Náborové plány · ${otvorene} otvorených${UI.tip('V riadku: „z … nabraných" = kandidáti z náboru v stave Pripravený alebo Nasadený, pod tým koľkí sú ešte v procese. Termín je nástup a odpočet do neho. Inzeráty = koľko inzerátov k náboru beží. Marža = čo fakturujeme mínus čo platíme živnostníkovi, za hodinu.')}</div>
+      return `<div class="form-section" id="hire-plans">Náborové plány · ${otvorene} otvorených${UI.tip('V riadku: „z … nabraných" = kandidáti z náboru v stave Pripravený alebo Nasadený, pod tým koľkí sú ešte v procese. Termín je nástup a odpočet do neho. Inzeráty = koľko inzerátov k náboru beží. Marža = čo fakturujeme mínus čo platíme živnostníkovi, za hodinu.')}</div>
         ${DataList.html(this.listConfig(this.plans.map(p => this.listRow(p, today, sched))))}`;
     },
 
@@ -1072,6 +1121,17 @@
           onclick: `Kit.analyze('${p.id}')` },
       };
       const a = AKCIA[n.key];
+      // Volať kandidátovi má prednosť — plynie mu čas. Inak hovorí veta o podkladoch:
+      // čo presne chýba a čo s tým (doplniť údaj, pregenerovať, vynechať, hotovo).
+      if (n.key !== 'call' && window.Kit && window.DanubraKit && Kit.planId === p.id) {
+        const krok = DanubraKit.nextStep(p, Kit.rowsFor());
+        const akcia = Kit.stepAction(p, krok);
+        return Shell.now({ title: krok.title, what: krok.what, why: krok.why || '', hot: !!krok.hot }, {
+          label: 'Čo spraviť s týmto náborom', help: 'card.hire.plan',
+          action: akcia,
+          extra: krok.key === 'gaps' ? `<button class="btn btn-ghost btn-sm" style="margin-top:8px;" onclick="Kit.analyze('${p.id}', { regen: true })">${Icon('repeat', 14)} Radšej pregenerovať</button>` : '',
+        });
+      }
       return Shell.now(n, {
         label: 'Čo spraviť s týmto náborom', help: 'card.hire.plan',
         action: a && a.onclick ? a : null,
