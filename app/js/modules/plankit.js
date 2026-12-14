@@ -478,6 +478,7 @@ factsHtml(plan) {
           </button>
           ${isOpen ? `<div class="acc-body">
             ${c.key === 'images' ? this.filesHtml() : ''}
+            ${this.regionsHtml(c)}
             ${this.reviseAllHtml(c)}
             ${c.blocks.map(b => this.blockHtml(c, b)).join('')}
           </div>` : ''}
@@ -518,6 +519,51 @@ factsHtml(plan) {
             Zmenené ${UI.date(b.row.updated_at)}${navrh ? ' · návrh od appky, prečítajte a upravte' : ''}</div>` : ''}
           ${b.filled ? this.reviseHtml(c.key, b.key) : ''}
         </div>`;
+    },
+
+    // ── Kam v Česku inzerovať ─────────────────────────────────────────────
+    // Na Slovensku ide inzerát do lokality „Zahraničie". V Česku nie: Bazoš
+    // chce PSČ, skupiny sú po mestách a reklama sa cieli na kraj.
+    REGION_HOW: {
+      bazos_cz: 'Na Bazoši zadajte PSČ prvej oblasti. Jeden inzerát = jedna lokalita; keď sa do pár dní nikto neozve, radšej lokalitu zmeňte na ďalšiu, než pridávať kópie.',
+      fb_cz: 'Hľadajte skupiny s prácou a s inzerciou v týchto mestách:',
+      ads_cz: 'V cielení kampane vyberte tieto kraje namiesto celého Česka.',
+    },
+
+    /** Miesto stavby pre tento nábor: súradnice zákazky, inak mesto z náboru. */
+    siteOf(p) {
+      const G = window.DanubraRegions;
+      if (!G || !p) return null;
+      const sub = (window.Hire && Hire.subcontracts || []).find(s => s.id === p.subcontract_id) || null;
+      return G.locate({ lat: sub && sub.lat, lng: sub && sub.lng, city: p.city || (sub && sub.site_city),
+        place: p.analysis && p.analysis.place, title: p.title });
+    },
+
+    regionsHtml(c) {
+      const G = window.DanubraRegions;
+      const how = this.REGION_HOW[c.key];
+      const p = this.plan();
+      if (!G || !how || !p) return '';
+      const rec = G.recommend(this.siteOf(p));
+      const mesta = c.key === 'fb_cz' ? G.towns(rec) : [];
+      return `<div class="kit-regions">
+          <div class="kit-regions-h"><b>Kam v Česku inzerovať</b>${UI.tip('Odporúčanie appky, nie pravidlo. Kraje sú zoradené podľa toho, ako ďaleko je to z nich na stavbu a či je tam zvykom jazdiť za prácou do zahraničia (pohraničie, kraje s menej prácou doma). Na Slovensku sa to nerieši — tam ide inzerát do lokality Zahraničie.')}
+            <span>${rec.known ? `podľa miesta stavby · ${UI.esc(rec.site.label)}` : 'miesto stavby appka nepozná — poradie je všeobecné'}</span></div>
+          <ol class="kit-regions-list">${rec.top.map(k => `
+            <li><b>${UI.esc(k.name)}</b>
+              <span class="kit-regions-where">${UI.esc(k.city)} · PSČ ${UI.esc(k.psc)}
+                ${c.key === 'bazos_cz' ? `<button class="btn btn-ghost btn-sm" title="Skopírovať PSČ" onclick="Kit.copyText('${k.psc}', 'PSČ skopírované')">${Icon('copy', 13)}</button>` : ''}</span>
+              <em>${UI.esc(k.why)}</em></li>`).join('')}</ol>
+          <div class="kit-note">${UI.esc(how)}${mesta.length ? ` <b>${UI.esc(mesta.join(', '))}</b>.` : ''}
+            Keď to nestačí, rozšírte na: ${UI.esc(rec.next.map(k => k.name).join(', '))}.
+            ${rec.known ? '' : 'Doplňte mesto v nábore (Upraviť) alebo priraďte zákazku — poradie sa prepočíta.'}</div>
+        </div>`;
+    },
+
+    copyText(text, hlaska) {
+      navigator.clipboard?.writeText(String(text)).then(
+        () => UI.toast(hlaska || 'Skopírované', 'ok'),
+        () => UI.toast('Nepodarilo sa skopírovať', 'err'));
     },
 
     // ── Pripomienky: „toto prepíš takto" ──────────────────────────────────

@@ -34,7 +34,7 @@
     { key: 'web', title: 'Web (danubra.eu)', lang: 'sk',
       lead: 'Podstránka ponuky. Odtiaľ vedú odkazy zo všetkých ostatných kanálov.' },
     { key: 'bazos_cz', title: 'Bazoš CZ', lang: 'cs',
-      lead: 'Práce → Stavebnictví, lokalita Zahraničí. Po pár dňoch topovať, nie pridávať kópie.' },
+      lead: 'Práce → Stavebnictví. Lokalita podľa odporúčania v kanáli. Po pár dňoch topovať, nie pridávať kópie.' },
     { key: 'bazos_sk', title: 'Bazoš SK', lang: 'sk',
       lead: 'Práca → Stavebníctvo, lokalita Zahraničie. Po pár dňoch topovať, nie pridávať kópie.' },
     { key: 'fb_cz', title: 'Facebook CZ', lang: 'cs',

@@ -47,6 +47,8 @@ const CHYBA = '[XX]';
 const K = require('../../app/lib/recruiting/kit.js');
 // Pravidlá pre prompty na obrázky a pripomienky kolegu k textom.
 const R = require('../../app/lib/recruiting/revise.js');
+// Kam v Česku inzerovať — podľa miesta stavby.
+const G = require('../../app/lib/recruiting/regions.js');
 // Údaje, bez ktorých sa inzerát nedá zverejniť. Len pri nich má značka zmysel —
 // všetko ostatné, čo sa nevie, sa z textov vynechá.
 const MUST = K.FACTS.filter(f => f.must).map(f => f.key);
@@ -322,6 +324,10 @@ async function analyze(brief, plan, supplier, trades, marketing) {
   // Platia aj pri celom pregenerovaní — inak by ich nový text hneď zabudol.
   const pripomienky = R.notesForRegen(a);
 
+  // Kraje, kde sa oplatí v Česku inzerovať. Na Slovensku ostáva „Zahraničie".
+  const oblasti = G.text(G.recommend(G.locate({ lat: plan._site && plan._site.lat, lng: plan._site && plan._site.lng,
+    city: plan.city || (plan._site && plan._site.city), place: a.place, title: plan.title })));
+
   const bloky = Object.entries(BLOCKS)
     .map(([ch, list]) => `${ch}: ${list.join(', ')}`).join('\n');
   // Zoznam remesiel ide modelu preto, aby `trade_key` sedel s databázou.
@@ -348,6 +354,10 @@ async function analyze(brief, plan, supplier, trades, marketing) {
           + `nič k nim nepridávaj a nič nezveličuj.\n${doplnky}\n\n` : '')
         + (odpovede ? 'ODPOVEDE KOLEGU NA OTÁZKY — platia ako zadanie, zapracuj ich do textov '
           + `a do zhrnutia (projekt, podmienka, ubytovanie):\n${odpovede}\n\n` : '')
+        + (oblasti ? 'KAM V ČESKU INZEROVAŤ (odporúčanie appky podľa miesta stavby). V bazos_cz meta uveď ako '
+          + 'lokalitu prvú oblasť — mesto a PSČ; v ads_cz setup daj do cielenia kraje zo „Začať" namiesto '
+          + 'celého Česka. V textoch inzerátov kraje nespomínaj. Pre Slovensko (bazos_sk) ostáva lokalita '
+          + `Zahraničie.\n${oblasti}\n\n` : '')
         + (pripomienky ? 'PRIPOMIENKY KOLEGU K TEXTOM — už ich raz žiadal, platia aj teraz. '
           + `Texty daného kanála alebo bloku napíš rovno podľa nich:\n${pripomienky}\n\n` : '')
         + `ZADANIE OD KOLEGU:\n${brief}`,
@@ -397,6 +407,13 @@ async function run(planId, { regen = false } = {}) {
   const { data: trades } = await supabase
     .from('danubra_trades').select('key,name_sk,active').limit(200);
   const vsetkyRemesla = trades || [];
+
+  // Miesto stavby zo zákazky — podľa neho sa odporúčajú kraje v Česku.
+  if (plan.subcontract_id) {
+    const { data: zak } = await supabase.from('danubra_subcontracts')
+      .select('lat,lng,site_city').eq('id', plan.subcontract_id).maybeSingle();
+    if (zak) plan._site = { lat: zak.lat, lng: zak.lng, city: zak.site_city };
+  }
 
   const out = await analyze(plan.brief, plan,
     supplier, vsetkyRemesla.filter(t => t.active !== false), (cfg && cfg.marketing) || {});
