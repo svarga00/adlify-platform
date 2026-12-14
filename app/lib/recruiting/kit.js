@@ -53,7 +53,7 @@
     { key: 'voice_sk', title: 'Voiceover SK', lang: 'sk',
       lead: 'Skript na nahovorenie. Značky v hranatých zátvorkách sú pre nástroj, nie na prečítanie.' },
     { key: 'images', title: 'Obrázky a prompty', lang: null,
-      lead: 'Prompty na generovanie a hotové obrázky. Text sa dopĺňa v Canve.' },
+      lead: 'Prompty na generovanie a hotové obrázky. Nápisy sú po slovensky aj po česky.' },
   ];
 
   /**
@@ -113,14 +113,27 @@
       { key: 'description', title: 'Popis' },
       { key: 'setup', title: 'Nastavenie kampane', hint: 'Cielenie, denný rozpočet, formáty, tlačidlo.' },
     ],
+    // Prompty sú po anglicky (generátor im tak rozumie najlepšie), nápisy
+    // v obrázku a texty do Canvy sú v oboch jazykoch — inzeruje sa v Česku aj
+    // na Slovensku a ten istý obrázok so slovenským nápisom v českej skupine
+    // nezaberie.
     images: [
-      { key: 'p_1x1', title: 'Prompt 1:1 — bez textu', must: true, kind: 'prompt' },
-      { key: 'p_4x5', title: 'Prompt 4:5 — bez textu', must: true, kind: 'prompt' },
-      { key: 'p_9x16', title: 'Prompt 9:16 — bez textu', kind: 'prompt' },
-      { key: 'pt_1x1', title: 'Prompt 1:1 — s textom', kind: 'prompt' },
-      { key: 'pt_4x5', title: 'Prompt 4:5 — s textom', kind: 'prompt' },
-      { key: 'pt_9x16', title: 'Prompt 9:16 — s textom', kind: 'prompt' },
-      { key: 'canva', title: 'Texty do Canvy', hint: 'K promptom bez textu — nadpis, podnadpis, pruh, pilulky.' },
+      { key: 'p_1x1', title: 'Prompt 1:1 — bez textu', must: true, kind: 'prompt',
+        hint: 'Štvorec do príspevku. Text doplníte v Canve.' },
+      { key: 'p_4x5', title: 'Prompt 4:5 — bez textu', must: true, kind: 'prompt',
+        hint: 'Na výšku do Facebooku a Instagramu. Text doplníte v Canve.' },
+      { key: 'p_9x16', title: 'Prompt 9:16 — bez textu', kind: 'prompt',
+        hint: 'Na celú výšku telefónu — Stories a Reels.' },
+      { key: 'pt_1x1', title: 'Prompt 1:1 — s textom SK', kind: 'prompt', lang: 'sk' },
+      { key: 'pt_4x5', title: 'Prompt 4:5 — s textom SK', kind: 'prompt', lang: 'sk' },
+      { key: 'pt_9x16', title: 'Prompt 9:16 — s textom SK', kind: 'prompt', lang: 'sk' },
+      { key: 'pt_1x1_cz', title: 'Prompt 1:1 — s textom CZ', kind: 'prompt', lang: 'cs' },
+      { key: 'pt_4x5_cz', title: 'Prompt 4:5 — s textom CZ', kind: 'prompt', lang: 'cs' },
+      { key: 'pt_9x16_cz', title: 'Prompt 9:16 — s textom CZ', kind: 'prompt', lang: 'cs' },
+      { key: 'canva', title: 'Texty do Canvy SK', lang: 'sk',
+        hint: 'K promptom bez textu — nadpis, podnadpis, pruh, pilulka, výhody, výzva, kontakt.' },
+      { key: 'canva_cz', title: 'Texty do Canvy CZ', lang: 'cs',
+        hint: 'To isté po česky — do českých skupín a kampaní.' },
     ],
     voice_cz: [
       { key: 'script', title: 'Skript', must: true,

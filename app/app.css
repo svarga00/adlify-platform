@@ -6733,3 +6733,30 @@ details[open] > :not(summary), .js-body, .dl-panel, .dl-cols { animation: fadeUp
 .new-version .btn-ghost:hover { opacity: 1; background: rgba(255, 255, 255, .12); }
 @media (max-width: 760px) { .new-version { bottom: 84px; width: calc(100vw - 24px); } }
 @media print { .new-version { display: none; } }
+
+/* Pripomienky k textom náboru: veta, podľa ktorej appka text upraví. */
+.kit-rev { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.kit-rev[hidden] { display: none; }
+.kit-rev > input {
+  flex: 1; min-width: 0; font: inherit; font-size: 13.5px; padding: 8px 10px; background: #fff;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.kit-rev > input:focus { outline: none; border-color: var(--brand); }
+.kit-rev > .btn { flex: none; white-space: nowrap; }
+.kit-rev-btn { display: inline-flex; align-items: center; gap: 5px; }
+.kit-rev-btn span { font-size: 12.5px; }
+.kit-rev-last { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+.kit-rev-last svg { flex: none; }
+.kit-rev-all {
+  background: var(--field); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 12px 14px; margin: 4px 0 14px;
+}
+.kit-rev-new { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-mute); }
+.kit-rev-new .btn { color: var(--navy); font-weight: 700; }
+.kit-rev-all-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; }
+.kit-rev-all-h > span:last-child { margin-left: auto; font-size: 12px; color: var(--ink-mute); }
+@media (max-width: 640px) {
+  .kit-rev { flex-wrap: wrap; }
+  .kit-rev > .btn { width: 100%; justify-content: center; }
+  .kit-rev-btn span { display: none; }
+}

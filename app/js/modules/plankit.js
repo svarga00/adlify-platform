@@ -478,6 +478,7 @@ factsHtml(plan) {
           </button>
           ${isOpen ? `<div class="acc-body">
             ${c.key === 'images' ? this.filesHtml() : ''}
+            ${this.reviseAllHtml(c)}
             ${c.blocks.map(b => this.blockHtml(c, b)).join('')}
           </div>` : ''}
         </div>`;
@@ -499,6 +500,8 @@ factsHtml(plan) {
             ${navrh ? UI.badge('návrh', 'blue') + UI.tip('Text napísala appka a nikto ho ešte neuložil. Keď ho skontrolujete a uložíte (fajka vpravo), berie sa ako schválený a pregenerovanie ho už neprepíše.') : ''}
             ${b.gaps ? UI.badge(`${b.gaps}× ${K.CHYBA}`, 'amber') + UI.tip(`${K.CHYBA} je značka pre údaj, ktorý appka v zadaní nenašla (napr. sadzba). Prepíšte ho skutočnou hodnotou — kým tam je, kanál nie je hotový.`) : ''}
             <span style="margin-left:auto;display:flex;gap:6px;">
+              ${b.filled ? `<button class="btn btn-ghost btn-sm kit-rev-btn" title="Napísať, čo sa má zmeniť — appka text upraví"
+                onclick="Kit.reviseOpen('${c.key}','${b.key}')">${Icon('edit', 14)}<span>Pripomienka</span></button>` : ''}
               ${b.filled ? `<button class="btn btn-ghost btn-sm" title="Skopírovať"
                 onclick="Kit.copy('${id}')">${Icon('copy', 14)}</button>` : ''}
               <button class="btn btn-ghost btn-sm" title="Uložiť"
@@ -507,11 +510,154 @@ factsHtml(plan) {
             </span>
           </div>
           ${b.hint ? `<div class="kit-hint">${UI.esc(b.hint)}</div>` : ''}
-          <textarea id="${id}" rows="${b.body.split('\n').length > 3 ? 8 : 3}"
+          <textarea id="${id}" rows="${b.body.split('\n').length > 3 ? 8 : b.body.length > 420 ? 7 : b.body.length > 220 ? 5 : 3}"
             placeholder="${UI.esc(b.hint || 'Text na priame vloženie')}">${UI.esc(b.body)}</textarea>
           ${b.row && b.row.updated_at ? `<div class="kit-note">
             Zmenené ${UI.date(b.row.updated_at)}${navrh ? ' · návrh od appky, prečítajte a upravte' : ''}</div>` : ''}
+          ${b.filled ? this.reviseHtml(c.key, b.key) : ''}
         </div>`;
+    },
+
+    // ── Pripomienky: „toto prepíš takto" ──────────────────────────────────
+    // Prompt na obrázok sa ladí vetou, nie prepisovaním stopäťdesiatich
+    // anglických slov. Človek napíše, čo chce inak, appka text upraví, starú
+    // verziu odloží a pripomienku si zapamätá aj pre ďalšie pregenerovanie.
+    plan() { return (window.Hire && Hire.plans || []).find(x => x.id === this.planId) || null; },
+
+    REV_HINT: {
+      images: 'Napr.: starší chlap, viac vidno halu, menej oranžovej, žiadna prilba',
+      _: 'Napr.: kratšie, viac zdôrazniť sadzbu, vynechať vetu o ubytovaní',
+    },
+
+    /** Riadok pod jedným textom. Skrytý, kým sa neklikne na „Pripomienka". */
+    reviseHtml(channel, block) {
+      const R = window.DanubraRevise;
+      if (!R) return '';
+      const p = this.plan();
+      const last = p ? R.lastNote(p.analysis, channel, block) : null;
+      const id = `rev-${channel}-${block}`;
+      return `${last ? `<div class="kit-note kit-rev-last">${Icon('edit', 12)} Posledná pripomienka (${UI.date(last.at)}): ${UI.esc(last.note)}</div>` : ''}
+        <div class="kit-rev" id="${id}" hidden>
+          <input placeholder="${UI.esc(this.REV_HINT[channel] || this.REV_HINT._)}" maxlength="${R.MAX_NOTE}"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();Kit.revise('${channel}','${block}')}">
+          <button class="btn btn-outline btn-sm" onclick="Kit.revise('${channel}','${block}')">${Icon('repeat', 14)} Upraviť podľa pripomienky</button>
+        </div>`;
+    },
+
+    /**
+     * Riadok navrchu kanála: jedna pripomienka ku všetkým textom od appky.
+     * Pri obrázkoch aj „Napísať nanovo" — prepíše prompty podľa dnešných
+     * pravidiel a doplní, čo v staršom nábore chýba (napríklad české texty).
+     */
+    reviseAllHtml(c) {
+      const R = window.DanubraRevise;
+      if (!R) return '';
+      const t = R.targets({ rows: this.rowsFor(), channel: c.key });
+      const nanovo = R.REWRITE.includes(c.key) ? R.targets({ rows: this.rowsFor(), channel: c.key, fill: true }) : null;
+      const chyba = nanovo ? nanovo.list.filter(x => !x.body.trim()).length : 0;
+      // Kanál bez jediného textu sa pripravuje cez „Pripraviť podklady", nie tu.
+      if (!t.list.length && !(nanovo && nanovo.list.length && this.rowsFor().some(r => r.channel === c.key && !r.file_path))) return '';
+      const p = this.plan();
+      const last = p ? R.lastNote(p.analysis, c.key, null) : null;
+      const texty = (n) => `${n} ${Shell.plural(n, 'text', 'texty', 'textov')}`;
+      const ostane = t.skipped.length
+        ? ` · ${t.skipped.length} ${Shell.plural(t.skipped.length, 'schválený ostane', 'schválené ostanú', 'schválených ostane')}` : '';
+      return `<div class="kit-rev-all">
+          <div class="kit-rev-all-h"><b>Pripomienka ku všetkým textom kanála</b>${UI.tip('Napíšte vlastnými slovami, čo chcete inak. Appka podľa toho upraví všetky texty v tomto kanáli, ktoré napísala sama. Čo ste napísali alebo schválili Vy, nechá tak. Staré verzie sa nemažú a pripomienku si appka pamätá aj pri ďalšom pregenerovaní. K jednému textu sa dá pripomienka napísať priamo pri ňom.')}
+            <span>${t.list.length ? `upraví ${texty(t.list.length)}` : 'nie je čo upraviť'}${ostane}</span></div>
+          <div class="kit-rev" id="rev-${c.key}-all">
+            <input placeholder="${UI.esc(this.REV_HINT[c.key] || this.REV_HINT._)}" maxlength="${R.MAX_NOTE}"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();Kit.revise('${c.key}')}">
+            <button class="btn btn-outline btn-sm" ${t.list.length ? '' : 'disabled'} onclick="Kit.revise('${c.key}')">${Icon('repeat', 14)} Upraviť všetky</button>
+          </div>
+          ${last ? `<div class="kit-note kit-rev-last">${Icon('edit', 12)} Posledná pripomienka (${UI.date(last.at)}): ${UI.esc(last.note)}</div>` : ''}
+          ${nanovo && nanovo.list.length ? `<div class="kit-rev-new">
+            <button class="btn btn-ghost btn-sm" onclick="Kit.revise('${c.key}', null, { rewrite: true })">${Icon('zap', 14)} Napísať nanovo, podrobne</button>
+            <span>${chyba ? `doplní ${texty(chyba)}, ktoré chýbajú (napríklad české), a ` : ''}prepíše prompty podľa dnešných pravidiel${UI.tip('Podrobný prompt: kto a čo robí, prostredie, ochranné pomôcky, kompozícia podľa formátu, objektív, svetlo, farby značky a pomer strán. Prepíšu sa len texty od appky; čo ste napísali alebo schválili Vy, ostane. Pripomienka v poli vyššie sa použije, ak ju vyplníte.')}</span>
+          </div>` : ''}
+        </div>`;
+    },
+
+    reviseOpen(channel, block) {
+      const el = document.getElementById(`rev-${channel}-${block}`);
+      if (!el) return;
+      el.hidden = !el.hidden;
+      if (!el.hidden) { const i = el.querySelector('input'); if (i) i.focus(); }
+    },
+
+    /**
+     * Spustí úpravu na pozadí a počká na výsledok — rovnako ako príprava
+     * podkladov, len sa pozerá každé dve sekundy (jeden text je hotový rýchlo).
+     */
+    async runRevise(body, { onTick, timeoutMs = 4 * 60 * 1000 } = {}) {
+      const job = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      let res;
+      try {
+        res = await fetch('/.netlify/functions/danubra-kit-revise-background', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, job }),
+        });
+      } catch (e) { throw new Error('server neodpovedal'); }
+      if (!res.ok && res.status !== 202) throw new Error(`server odpovedal ${res.status}`);
+      const zaciatok = Date.now();
+      while (Date.now() - zaciatok < timeoutMs) {
+        await new Promise(r => setTimeout(r, 2000));
+        if (onTick) onTick(Math.round((Date.now() - zaciatok) / 1000));
+        const { data } = await DB.list('recruitment_plans',
+          { select: 'id,analysis', filters: { id: body.planId }, limit: 1 });
+        const a = data && data[0] && data[0].analysis;
+        const j = a && a._revise;
+        if (!j || j.id !== job) continue;
+        if (j.status === 'done') return { job: j, analysis: a };
+        if (j.status === 'error') throw new Error(j.error || 'úprava zlyhala');
+      }
+      throw new Error('trvá to dlhšie než štyri minúty — skúste to o chvíľu znova');
+    },
+
+    /**
+     * Upraví jeden text (s `block`) alebo všetky texty kanála podľa
+     * pripomienky. S `rewrite` napíše kanál nanovo aj bez pripomienky.
+     */
+    async revise(channel, block = null, { rewrite = false } = {}) {
+      if (this.revising) return UI.toast('Jedna úprava už beží — počkajte, kým dobehne', 'err');
+      const box = document.getElementById(`rev-${channel}-${block || 'all'}`);
+      const inp = box && box.querySelector('input');
+      const btn = rewrite ? box && box.parentElement.querySelector('.kit-rev-new button') : box && box.querySelector('button');
+      const note = inp ? inp.value.trim() : '';
+      if (!rewrite && note.length < 3) { if (inp) inp.focus(); return UI.toast('Napíšte, čo sa má zmeniť', 'err'); }
+
+      // Čo človek v texte prepísal a ešte neuložil, sa nesmie stratiť — úprava
+      // vychádza z toho, čo je na obrazovke.
+      let text = null;
+      if (block) {
+        const ta = document.getElementById(`kit-${channel}-${block}`);
+        const old = this.assetOf(channel, block);
+        if (ta && String((old && old.body) || '') !== ta.value) text = ta.value;
+      }
+      const planId = this.planId;
+      const povodne = btn ? btn.innerHTML : '';
+      this.revising = true;
+      const slovo = rewrite ? 'Píšem' : 'Upravujem';
+      if (btn) { btn.disabled = true; btn.innerHTML = `${slovo}…`; }
+      if (inp) inp.disabled = true;
+      try {
+        const { job, analysis } = await this.runRevise({ planId, channel, block, note, text, rewrite },
+          { onTick: (s) => { if (btn && btn.isConnected) btn.innerHTML = `${slovo}… ${s} s`; } });
+        const p = (window.Hire && Hire.plans || []).find(x => x.id === planId);
+        if (p && analysis) p.analysis = analysis;
+        if (this.planId === planId) await this.load(planId);
+        const n = (job.changed || []).length;
+        UI.toast(n
+          ? `${rewrite ? 'Napísané' : 'Upravené'} — ${n} ${Shell.plural(n, 'text', 'texty', 'textov')}${job.skipped ? `, ${job.skipped} ${Shell.plural(job.skipped, 'schválený ostal', 'schválené ostali', 'schválených ostalo')}` : ''}. Pôvodné verzie sú v archíve.`
+          : (rewrite ? 'Appka texty nezmenila.' : 'Appka podľa pripomienky nenašla, čo zmeniť. Skúste ju napísať konkrétnejšie.'), n ? 'ok' : 'err');
+        this.revising = false;
+        Danubra.renderRoute();
+      } catch (e) {
+        this.revising = false;
+        if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = povodne; }
+        if (inp && inp.isConnected) inp.disabled = false;
+        UI.toast('Úprava sa nepodarila: ' + ((e && e.message) || e), 'err');
+      }
     },
 
     copy(id) {

@@ -72,6 +72,10 @@ console.log('Nová verzia appky');
     const toml = fs.readFileSync(path.join(root, 'netlify.toml'), 'utf8');
     ok(/\[build\][\s\S]*command\s*=\s*"node scripts\/stamp-version\.js"/.test(toml), 'a nasadenie zapisuje značku verzie');
 
+    // V repozitári je predvolená značka — lokálne spustená appka nesmie hľadať súbor, ktorý nie je.
+    ok(fs.existsSync(path.join(root, 'app', 'version.json'))
+      && JSON.parse(fs.readFileSync(path.join(root, 'app', 'version.json'), 'utf8')).v === 'dev', 'v repozitári je predvolená značka „dev"');
+
     // Skript zapíše značku commitu a nikdy nespadne.
     const file = path.join(root, 'app', 'version.json');
     const had = fs.existsSync(file) ? fs.readFileSync(file) : null;
