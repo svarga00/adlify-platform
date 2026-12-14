@@ -150,7 +150,7 @@ po anglicky, rovnako dlhý a v rovnakom poradí ako ostatné, ale:
       return { key: def.key, title: def.title, hint: def.hint || '', kind: def.kind || 'text',
         lang: langOf(channel, def.key), row, body,
         // Prompt je po anglicky, ale nápis v obrázku je v jazyku bloku alebo kanála.
-        textLang: def.kind === 'prompt' ? (def.lang || ch.lang || null) : null };
+        textLang: def.kind === 'prompt' && !def.noText ? (def.lang || ch.lang || null) : null };
     };
     if (block) {
       const def = defs.find(d => d.key === block);
@@ -219,11 +219,13 @@ po anglicky, rovnako dlhý a v rovnakom poradí ako ostatné, ale:
 
   /**
    * Zadanie pre model.
-   * @param {Object} o  { plan, channel, list, note, earlier, rewrite }
-   *   earlier  staršie pripomienky k tým istým textom (platia ďalej)
-   *   rewrite  napísať celý kanál nanovo podľa pravidiel (aj prázdne miesta)
+   * @param {Object} o  { plan, channel, list, note, earlier, rewrite, style, reference }
+   *   earlier    staršie pripomienky k tým istým textom (platia ďalej)
+   *   rewrite    napísať nanovo podľa pravidiel (aj prázdne miesta)
+   *   style      čo kolega žiadal pri iných obrázkoch tohto náboru
+   *   reference  prompt z kanála Obrázky, ktorý si už kolega doladil
    */
-  function instructions({ plan = {}, channel, list = [], note = '', earlier = [], rewrite = false } = {}) {
+  function instructions({ plan = {}, channel, list = [], note = '', earlier = [], rewrite = false, style = [], reference = null } = {}) {
     const ch = K.channel(channel) || {};
     const obrazky = channel === 'images' || list.some(t => t.kind === 'prompt');
     const pripomienka = String(note || '').trim();
@@ -268,6 +270,9 @@ KANÁL: ${ch.title || channel}${ch.lead ? ` — ${ch.lead}` : ''}
 ČO O ZÁKAZKE VIEME
 ${factsText(plan) || '(nič)'}
 ${earlier.length ? `\nSTARŠIE PRIPOMIENKY KOLEGU K TÝMTO TEXTOM — platia ďalej, nevracaj to, čo už raz žiadal zmeniť:\n${earlier.map(n => `- ${n}`).join('\n')}\n` : ''}
+${style.length ? `\nČO KOLEGA ŽIADAL PRI INÝCH OBRÁZKOCH TOHTO NÁBORU — drž sa toho aj tu (štýl,
+prostredie, ochranné pomôcky, čo zvýrazniť), pokiaľ to pre tento formát dáva zmysel:\n${style.map(n => `- ${n}`).join('\n')}\n` : ''}${reference ? `\nPROMPT Z KANÁLA OBRÁZKY, KTORÝ SI KOLEGA UŽ DOLADIL (${reference.title}) — vychádzaj
+z jeho scény, štýlu a nápisov; zmeň len to, čo si žiada tento formát:\n${reference.body.trim()}\n` : ''}
 ${pripomienka ? `PRIPOMIENKA KOLEGU (${rewrite ? 'platí' : 'podľa nej uprav'}):\n${pripomienka}\n\n` : ''}TEXTY${rewrite ? '' : ' NA ÚPRAVU'}
 ${texty}`;
   }
@@ -295,6 +300,48 @@ ${texty}`;
       res.push({ block: b.block, body });
     }
     return res;
+  }
+
+  /**
+   * Koľko miesta dať modelu na odpoveď. Štedro: model si pred odpoveďou
+   * rozmýšľa a aj to sa do limitu počíta. S limitom tesne nad dĺžkou textu
+   * sa prvý prompt na Bazoš nedokončil („odpoveď bola príliš dlhá").
+   */
+  function maxTokens(list = []) {
+    const znaky = list.reduce((n, t) => n + String((t && t.body) || '').length, 0);
+    return Math.min(24000, Math.max(8000, znaky + 4000 * list.length));
+  }
+
+  /**
+   * Čo kolega žiadal pri iných obrázkoch tohto náboru — pre prompt, ktorý sa
+   * píše inde (Bazoš). Kto si v Obrázkoch vypýtal rukavice a menej kvetín,
+   * nechce to písať znova pri každom ďalšom formáte.
+   */
+  function styleNotes(analysis, channel, block = null) {
+    const all = (analysis && Array.isArray(analysis._notes)) ? analysis._notes : [];
+    const vlastne = new Set([keyOf(channel, block), keyOf(channel, null)]);
+    return all.filter((n) => {
+      if (!n || !n.note || !n.key || vlastne.has(n.key)) return false;
+      const [ch, bl] = String(n.key).split('/');
+      if (ch === 'images') return bl === '*' || (K.blockDef(ch, bl) || {}).kind === 'prompt';
+      return bl !== '*' && (K.blockDef(ch, bl) || {}).kind === 'prompt';
+    }).map(n => n.note);
+  }
+
+  /**
+   * Prompt z kanála Obrázky, z ktorého má nový prompt vychádzať: v rovnakom
+   * jazyku nápisov (alebo bez textu) a ten, na ktorom sa pracovalo naposledy.
+   * @returns {{ title: string, body: string } | null}
+   */
+  function reference(rows = [], target = {}) {
+    if (!target || target.kind !== 'prompt') return null;
+    const defs = K.blocks('images').filter(d => d.kind === 'prompt');
+    const chcem = target.textLang || null;
+    const fits = (d) => (chcem ? d.lang === chcem : !d.lang);
+    const kand = (rows || []).filter(r => r && !r.archived_at && r.channel === 'images' && String(r.body || '').trim())
+      .map(r => ({ r, d: defs.find(d => d.key === r.block) })).filter(x => x.d && fits(x.d))
+      .sort((a, b) => String(b.r.created_at || '').localeCompare(String(a.r.created_at || '')));
+    return kand.length ? { title: kand[0].d.title, body: String(kand[0].r.body) } : null;
   }
 
   /** Pripomienka, ako sa smie uložiť: text bez okrajov, s rozumnou dĺžkou. */
@@ -349,7 +396,7 @@ ${texty}`;
     return [...by.entries()].map(([kde, notes]) => `${kde}:\n${notes.map(x => `  - ${x}`).join('\n')}`).join('\n');
   }
 
-  const API = { MAX_NOTE, MAX_BODY, TOOL, REWRITE, canRewrite, imageRules, langOf, keyOf, targets, factsText, instructions, clean,
+  const API = { MAX_NOTE, MAX_BODY, TOOL, REWRITE, canRewrite, maxTokens, styleNotes, reference, imageRules, langOf, keyOf, targets, factsText, instructions, clean,
     noteText, addNote, notesFor, lastNote, notesForRegen };
   if (typeof window !== 'undefined') window.DanubraRevise = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
