@@ -84,7 +84,7 @@
       { key: 'keywords', title: 'Kľúčové slová', hint: 'S diakritikou aj bez — ľudia hľadajú oboje.' },
       // Fotka k inzerátu. Bazoš ju v zozname ukáže ako malý náhľad na šírku,
       // takže prompty z kanála Obrázky (štvorec, na výšku) sa sem nehodia.
-      { key: 'image', title: 'Prompt na fotku inzerátu 4:3 — bez textu', kind: 'prompt',
+      { key: 'image', title: 'Prompt na fotku inzerátu 4:3 — bez textu', kind: 'prompt', noText: true,
         hint: 'Bazoš ukáže fotku ako malý náhľad — jeden jasný motív, na šírku.' },
       { key: 'image_text', title: 'Prompt na fotku inzerátu 4:3 — s textom', kind: 'prompt',
         hint: 'To isté s veľkým nápisom česky: pozícia a sadzba, čitateľné aj v náhľade.' },
@@ -96,7 +96,7 @@
       { key: 'keywords', title: 'Kľúčové slová', hint: 'S diakritikou aj bez — ľudia hľadajú oboje.' },
       // Fotka k inzerátu. Bazoš ju v zozname ukáže ako malý náhľad na šírku,
       // takže prompty z kanála Obrázky (štvorec, na výšku) sa sem nehodia.
-      { key: 'image', title: 'Prompt na fotku inzerátu 4:3 — bez textu', kind: 'prompt',
+      { key: 'image', title: 'Prompt na fotku inzerátu 4:3 — bez textu', kind: 'prompt', noText: true,
         hint: 'Bazoš ukáže fotku ako malý náhľad — jeden jasný motív, na šírku.' },
       { key: 'image_text', title: 'Prompt na fotku inzerátu 4:3 — s textom', kind: 'prompt',
         hint: 'To isté s veľkým nápisom slovensky: pozícia a sadzba, čitateľné aj v náhľade.' },
@@ -130,11 +130,11 @@
     // na Slovensku a ten istý obrázok so slovenským nápisom v českej skupine
     // nezaberie.
     images: [
-      { key: 'p_1x1', title: 'Prompt 1:1 — bez textu', must: true, kind: 'prompt',
+      { key: 'p_1x1', title: 'Prompt 1:1 — bez textu', must: true, kind: 'prompt', noText: true,
         hint: 'Štvorec do príspevku. Text doplníte v Canve.' },
-      { key: 'p_4x5', title: 'Prompt 4:5 — bez textu', must: true, kind: 'prompt',
+      { key: 'p_4x5', title: 'Prompt 4:5 — bez textu', must: true, kind: 'prompt', noText: true,
         hint: 'Na výšku do Facebooku a Instagramu. Text doplníte v Canve.' },
-      { key: 'p_9x16', title: 'Prompt 9:16 — bez textu', kind: 'prompt',
+      { key: 'p_9x16', title: 'Prompt 9:16 — bez textu', kind: 'prompt', noText: true,
         hint: 'Na celú výšku telefónu — Stories a Reels.' },
       { key: 'pt_1x1', title: 'Prompt 1:1 — s textom SK', kind: 'prompt', lang: 'sk' },
       { key: 'pt_4x5', title: 'Prompt 4:5 — s textom SK', kind: 'prompt', lang: 'sk' },

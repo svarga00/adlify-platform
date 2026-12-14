@@ -98,6 +98,33 @@ console.log('\nFotka k inzerátu na Bazoši');
   ok(!R.instructions({ channel: 'bazos_cz', list: R.targets({ rows, channel: 'bazos_cz', block: 'body' }).list, note: 'kratšie' }).includes('Aspect ratio'), 'pri texte inzerátu pravidlá obrázkov nie sú');
 }
 
+console.log('\nMiesto na odpoveď a štýl z iných obrázkov');
+{
+  ok(R.maxTokens([{ body: '' }]) >= 8000, 'aj na jeden prázdny prompt má model dosť miesta — s tesným limitom sa prvý prompt na Bazoš nedokončil', String(R.maxTokens([{ body: '' }])));
+  ok(R.maxTokens(Array.from({ length: 11 }, () => ({ body: 'x'.repeat(1500) }))) === 24000 && R.maxTokens([]) === 8000, 'celý kanál má strop, prázdny zoznam nespadne');
+
+  const a = { _notes: [
+    { key: 'images/pt_9x16_cz', note: 'rukavice kvôli BOZP' }, { key: 'images/*', note: 'menej kvetín' }, { key: 'images/canva', note: 'kratší nadpis' },
+    { key: 'bazos_cz/image_text', note: 'väčšia sadzba' }, { key: 'bazos_cz/body', note: 'kratší inzerát' }, { key: 'bazos_sk/image', note: 'bez prilby' }, { key: 'bazos_cz/*', note: 'vykať' },
+  ] };
+  eq(R.styleNotes(a, 'bazos_cz', 'image_text'), ['rukavice kvôli BOZP', 'menej kvetín', 'bez prilby'],
+    'pre prompt na Bazoš platí, čo kolega žiadal pri iných obrázkoch — nie pri textoch a nie to, čo už má medzi vlastnými');
+  eq(R.styleNotes({}, 'bazos_cz', 'image'), [], 'bez pripomienok nič');
+
+  const rows = [
+    row('images', 'pt_4x5_cz', 'CZ starší', { created_at: '2026-12-14T18:14:00Z' }), row('images', 'pt_9x16_cz', 'CZ doladený', { created_at: '2026-12-14T18:55:00Z' }),
+    row('images', 'pt_9x16', 'SK', { created_at: '2026-12-14T18:14:00Z' }), row('images', 'p_4x5', 'bez textu', { created_at: '2026-12-14T18:14:00Z' }),
+    row('images', 'canva_cz', 'Nadpis: x', { created_at: '2026-12-14T19:00:00Z' }), row('images', 'pt_1x1_cz', 'archív', { created_at: '2026-12-14T19:30:00Z', archived_at: '2026-12-14T19:31:00Z' }),
+  ];
+  const cil = (ch, b) => R.targets({ rows: [], channel: ch, block: b, fill: true }).list[0];
+  eq(R.reference(rows, cil('bazos_cz', 'image_text')), { title: 'Prompt 9:16 — s textom CZ', body: 'CZ doladený' }, 'vzor je český prompt, na ktorom sa pracovalo naposledy');
+  eq(R.reference(rows, cil('bazos_sk', 'image_text')).body, 'SK', 'pre slovenský Bazoš slovenský');
+  eq(R.reference(rows, cil('bazos_cz', 'image')).body, 'bez textu', 'pre prompt bez textu ten bez textu');
+  eq([R.reference([], cil('bazos_cz', 'image')), R.reference(rows, { kind: 'text' })], [null, null], 'keď nie je z čoho, vzor nie je');
+  const p = R.instructions({ channel: 'bazos_cz', list: [cil('bazos_cz', 'image_text')], rewrite: true, style: ['rukavice kvôli BOZP'], reference: { title: 'Prompt 9:16 — s textom CZ', body: 'CZ doladený' } });
+  ok(p.includes('- rukavice kvôli BOZP') && p.includes('CZ doladený') && p.includes('Prompt 9:16 — s textom CZ'), 'štýl aj vzor sú v zadaní');
+}
+
 console.log('\nZadanie pre model');
 {
   const plan = { title: 'Zvárači Stuttgart', headcount: 2, analysis: { position: 'Zvárač TIG', place: 'Stuttgart', rate: '28 €/h', project: '(stavba v zadaní nie je)', housing: '[XX]' } };

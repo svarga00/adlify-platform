@@ -35,11 +35,11 @@ const ROOT = path.join(__dirname, '..', '..');
 const { run } = require(path.join(ROOT, 'netlify', 'functions', 'danubra-kit-revise-background.js'));
 const Brief = require(path.join(ROOT, 'netlify', 'functions', 'danubra-analyze-brief.js'));
 
-const model = { out: null, prompts: [], status: 200, stop: 'tool_use', tool: 'upravene_texty' };
+const model = { out: null, prompts: [], status: 200, stop: 'tool_use', tool: 'upravene_texty', max: [] };
 global.fetch = async (url, o) => {
   const b = JSON.parse(o.body);
   model.prompts.push(b.messages.map(m => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n'));
-  model.tool = b.tools[0].name;
+  model.tool = b.tools[0].name; model.max.push(b.max_tokens);
   if (model.status !== 200) return { ok: false, status: model.status, json: async () => ({ error: { message: 'preťažené' } }) };
   return { ok: true, status: 200, json: async () => ({ stop_reason: model.stop, content: [{ type: 'tool_use', name: model.tool, input: model.out }] }) };
 };
@@ -128,7 +128,10 @@ const fails = async (fn) => { try { await fn(); return null; } catch (e) { retur
   console.log('\nPrompt na fotku inzerátu na Bazoši');
   {
     const bz = (block, body, o = {}) => ({ ...asset(block, body, o), id: `b-${block}`, channel: 'bazos_cz' });
-    const sb = reset(PLAN(), [...ASSETS(), bz('title', 'Zámečník Německo 27 €/h'), bz('body', 'Hledáme zámečníky do Ulmu.', { source: 'human', approved_at: '2026-12-10T10:00:00Z' })]);
+    const sb = reset(PLAN({ _notes: [{ key: 'images/pt_9x16_cz', note: 'rukavice kvôli BOZP', at: '2026-12-14T18:24:00Z' }] }),
+      [...ASSETS(), bz('title', 'Zámečník Německo 27 €/h'), bz('body', 'Hledáme zámečníky do Ulmu.', { source: 'human', approved_at: '2026-12-10T10:00:00Z' }),
+        asset('pt_9x16_cz', 'Doladený český prompt s rukavicami a nápisom "Zámečník Německo".', { created_at: '2026-12-14T18:55:00Z' })]);
+    model.max = [];
     model.out = { blocks: [{ block: 'image_text', body: 'Photorealistic photo of a metalworker, headline "Zámečník Německo", pill "27 €/h". Aspect ratio 4:3.' }, { block: 'body', body: 'Prepísaný inzerát.' }] };
     const r = await run({ planId: 'p1', channel: 'bazos_cz', block: 'image_text', rewrite: true, userId: 'u1' });
     const n = live(sb, 'bazos_cz').find(a => a.block === 'image_text');
@@ -136,6 +139,8 @@ const fails = async (fn) => { try { await fn(); return null; } catch (e) { retur
     ok(live(sb, 'bazos_cz').find(a => a.block === 'body').body === 'Hledáme zámečníky do Ulmu.', 'text inzerátu ostal, aj keď ho model poslal');
     ok(model.prompts[0].includes('BLOK bazos_cz / image_text') && model.prompts[0].includes('nápisy v obrázku česky') && model.prompts[0].includes('Aspect ratio 4:3') && !model.prompts[0].includes('BLOK bazos_cz / body'),
       'model dostal len ten prompt, s pravidlami pre Bazoš');
+    ok(model.max[0] >= 8000, 'a dosť miesta na odpoveď — s tesným limitom sa prvý ostrý pokus nedokončil', String(model.max[0]));
+    ok(model.prompts[0].includes('- rukavice kvôli BOZP') && model.prompts[0].includes('Doladený český prompt s rukavicami'), 'drží sa toho, čo si kolega doladil v Obrázkoch — pripomienok aj hotového promptu');
     ok(/Pregenerovať podklady/.test(await fails(() => run({ planId: 'p1', channel: 'bazos_cz', block: 'body', rewrite: true })))
       && /Pregenerovať podklady/.test(await fails(() => run({ planId: 'p1', channel: 'bazos_cz', rewrite: true }))), 'text inzerátu ani celý Bazoš sa takto nanovo nepíše');
     // Pripomienka k hotovému promptu funguje ako pri každom inom texte.

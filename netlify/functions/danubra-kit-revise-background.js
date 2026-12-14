@@ -52,9 +52,7 @@ async function setJob(planId, job) {
 async function ask(prompt, list) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error('Chýba kľúč k modelu — pripomienky teraz nefungujú.');
-  // Miesto na odpoveď podľa toho, koľko textu sa vracia (znaky → tokeny s rezervou).
-  const znaky = list.reduce((n, t) => n + t.body.length, 0);
-  const maxTokens = Math.max(2000, Math.min(16000, Math.round(znaky / 2) + 1500 * list.length));
+  const maxTokens = R.maxTokens(list);
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -62,7 +60,9 @@ async function ask(prompt, list) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(AI.errorText(data, res.status, 'Úprava textu'));
-  if (data.stop_reason === 'max_tokens') throw new Error('Odpoveď bola príliš dlhá a nedokončila sa. Nič som nezmenil — skúste pripomienku k jednému textu.');
+  if (data.stop_reason === 'max_tokens') throw new Error(list.length > 1
+    ? 'Odpoveď bola príliš dlhá a nedokončila sa. Nič som nezmenil — skúste to po jednom texte.'
+    : 'Odpoveď sa nedokončila. Nič som nezmenil — skúste to ešte raz.');
   if (data.stop_reason === 'refusal') throw new Error('Model úpravu odmietol. Nič som nezmenil.');
   const out = AI.pickTool(data, R.TOOL.name);
   if (!out) throw new Error('Model nevrátil upravené texty. Nič som nezmenil.');
@@ -100,7 +100,16 @@ async function run({ planId, channel, block = null, note, text = null, rewrite =
   }
 
   const earlier = R.notesFor(plan.analysis, channel, block).map(n => n.note).slice(-8);
-  const out = await ask(R.instructions({ plan, channel, list: t.list, note: pripomienka, earlier, rewrite: nanovo }), t.list);
+  // Prompt na obrázok mimo kanála Obrázky (Bazoš) sa má držať toho, čo si
+  // kolega v Obrázkoch už doladil — štýlu z pripomienok aj hotovej scény.
+  let style = [], reference = null;
+  if (channel !== 'images' && t.list.some(x => x.kind === 'prompt')) {
+    style = R.styleNotes(plan.analysis, channel, block).slice(-8);
+    const { data: obrazky } = await supabase.from('danubra_plan_assets')
+      .select('*').eq('plan_id', planId).eq('channel', 'images').is('archived_at', null).limit(200);
+    reference = R.reference(obrazky || [], t.list.find(x => x.kind === 'prompt'));
+  }
+  const out = await ask(R.instructions({ plan, channel, list: t.list, note: pripomienka, earlier, rewrite: nanovo, style, reference }), t.list);
   const nove = R.clean(out, t.list);
 
   const changed = [];
