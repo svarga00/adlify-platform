@@ -129,6 +129,23 @@ const gaps = (sb) => live(sb).reduce((n, a) => n + (String(a.body).match(/\[XX\]
     ok(gaps(sb) === 0, 'po pregenerovaní bez značiek');
   }
 
+  console.log('\nKam v Česku inzerovať');
+  {
+    reset(PLAN()); model.out = { facts: facts(), blocks: BLOKY() };
+    await run('p1');
+    const p = model.prompts[0];
+    ok(p.includes('KAM V ČESKU INZEROVAŤ') && p.includes('1. Karlovarský kraj — Karlovy Vary, PSČ 360 01') && p.includes('Pre Slovensko (bazos_sk) ostáva lokalita Zahraničie'),
+      'model dostane kraje podľa mesta náboru (Ulm) a vie, že Slovensko ostáva Zahraničie', (p.match(/KAM V ČESKU[\s\S]{0,500}/) || [''])[0]);
+
+    // Súradnice zákazky majú prednosť pred mestom v nábore — stavba pri Drážďanoch.
+    const sb = reset(PLAN({ subcontract_id: 'z1', city: 'Ulm' }));
+    sb.db.danubra_subcontracts = [{ id: 'z1', lat: 51.05, lng: 13.74, site_city: 'Dresden' }];
+    model.out = { facts: facts(), blocks: BLOKY() };
+    await run('p1');
+    ok(/Začať: \n1\. Ústecký kraj/.test(model.prompts[0]), 'pri zákazke so súradnicami sa berie miesto stavby', (model.prompts[0].match(/KAM V ČESKU[\s\S]{0,400}/) || [''])[0]);
+    ok(!('_site' in sb.db.danubra_recruitment_plans[0]), 'pomocný údaj o mieste sa do náboru nezapíše');
+  }
+
   console.log(`\n${passed} prešlo, ${failed} padlo`);
   process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log(`  ✗ test spadol: ${e.stack}`); console.log('\n0 prešlo, 1 padlo'); process.exit(1); });

@@ -6760,3 +6760,14 @@ details[open] > :not(summary), .js-body, .dl-panel, .dl-cols { animation: fadeUp
   .kit-rev > .btn { width: 100%; justify-content: center; }
   .kit-rev-btn span { display: none; }
 }
+
+/* Kam v Česku inzerovať — odporúčané kraje navrchu českých kanálov. */
+.kit-regions { background: var(--blue-50, #EEF3FF); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin: 4px 0 14px; }
+.kit-regions-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13.5px; }
+.kit-regions-h > span:last-child { margin-left: auto; font-size: 12px; color: var(--ink-mute); }
+.kit-regions-list { margin: 10px 0 8px; padding-left: 20px; display: grid; gap: 8px; font-size: 13.5px; }
+.kit-regions-list li { padding-left: 2px; }
+.kit-regions-list b { margin-right: 8px; }
+.kit-regions-where { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-sub); }
+.kit-regions-where .btn { padding: 2px 6px; }
+.kit-regions-list em { display: block; font-style: normal; font-size: 12px; color: var(--ink-mute); margin-top: 1px; }

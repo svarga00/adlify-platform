@@ -35,7 +35,7 @@
           select: 'id,full_name,plan_id,ad_id,profession,status,outcome,source,'
             + 'received_at,first_contact_at,screening_score,screening_verdict',
           order: { column: 'received_at', ascending: false }, limit: 500 }),
-        DB.list('subcontracts', { select: 'id,title,site_city,contract_number', limit: 200 }),
+        DB.list('subcontracts', { select: 'id,title,site_city,contract_number,lat,lng', limit: 200 }),
         // Inzeráty sem patria: nábor sa nedá riadiť bez toho, aby bolo
         // vidieť, čo práve beží a čo z toho prišlo.
         DB.list('ads', { order: { column: 'created_at', ascending: false }, limit: 200 }),
