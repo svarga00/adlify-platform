@@ -125,6 +125,26 @@ const fails = async (fn) => { try { await fn(); return null; } catch (e) { retur
     ok(/Pregenerovať podklady/.test(await fails(() => run({ planId: 'p1', channel: 'web', rewrite: true }))), 'iný kanál sa takto nanovo nepíše');
   }
 
+  console.log('\nPrompt na fotku inzerátu na Bazoši');
+  {
+    const bz = (block, body, o = {}) => ({ ...asset(block, body, o), id: `b-${block}`, channel: 'bazos_cz' });
+    const sb = reset(PLAN(), [...ASSETS(), bz('title', 'Zámečník Německo 27 €/h'), bz('body', 'Hledáme zámečníky do Ulmu.', { source: 'human', approved_at: '2026-12-10T10:00:00Z' })]);
+    model.out = { blocks: [{ block: 'image_text', body: 'Photorealistic photo of a metalworker, headline "Zámečník Německo", pill "27 €/h". Aspect ratio 4:3.' }, { block: 'body', body: 'Prepísaný inzerát.' }] };
+    const r = await run({ planId: 'p1', channel: 'bazos_cz', block: 'image_text', rewrite: true, userId: 'u1' });
+    const n = live(sb, 'bazos_cz').find(a => a.block === 'image_text');
+    ok(r.changed[0] === 'image_text' && n && n.body.includes('Aspect ratio 4:3') && n.source === 'ai' && n.title === 'Prompt na fotku inzerátu 4:3 — s textom', 'prázdny prompt sa napíše ako návrh', JSON.stringify([r, n]));
+    ok(live(sb, 'bazos_cz').find(a => a.block === 'body').body === 'Hledáme zámečníky do Ulmu.', 'text inzerátu ostal, aj keď ho model poslal');
+    ok(model.prompts[0].includes('BLOK bazos_cz / image_text') && model.prompts[0].includes('nápisy v obrázku česky') && model.prompts[0].includes('Aspect ratio 4:3') && !model.prompts[0].includes('BLOK bazos_cz / body'),
+      'model dostal len ten prompt, s pravidlami pre Bazoš');
+    ok(/Pregenerovať podklady/.test(await fails(() => run({ planId: 'p1', channel: 'bazos_cz', block: 'body', rewrite: true })))
+      && /Pregenerovať podklady/.test(await fails(() => run({ planId: 'p1', channel: 'bazos_cz', rewrite: true }))), 'text inzerátu ani celý Bazoš sa takto nanovo nepíše');
+    // Pripomienka k hotovému promptu funguje ako pri každom inom texte.
+    model.prompts = []; model.out = { blocks: [{ block: 'image_text', body: 'Photo of two metalworkers, headline "Zámečník Německo". Aspect ratio 4:3.' }] };
+    const r2 = await run({ planId: 'p1', channel: 'bazos_cz', block: 'image_text', note: 'dvaja ľudia' });
+    ok(r2.changed[0] === 'image_text' && live(sb, 'bazos_cz').filter(a => a.block === 'image_text').length === 1 && model.prompts[0].includes('110 až 160'),
+      'a dá sa pripomienkovať — s tými istými pravidlami promptu');
+  }
+
   console.log('\nKeď to nejde, nič sa nezmení');
   {
     let sb = reset(); const pred = JSON.stringify(sb.db.danubra_plan_assets);

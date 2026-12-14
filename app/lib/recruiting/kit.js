@@ -82,12 +82,24 @@
       { key: 'meta', title: 'Rubrika, lokalita a mzda', must: true },
       { key: 'body', title: 'Text inzerátu', must: true },
       { key: 'keywords', title: 'Kľúčové slová', hint: 'S diakritikou aj bez — ľudia hľadajú oboje.' },
+      // Fotka k inzerátu. Bazoš ju v zozname ukáže ako malý náhľad na šírku,
+      // takže prompty z kanála Obrázky (štvorec, na výšku) sa sem nehodia.
+      { key: 'image', title: 'Prompt na fotku inzerátu 4:3 — bez textu', kind: 'prompt',
+        hint: 'Bazoš ukáže fotku ako malý náhľad — jeden jasný motív, na šírku.' },
+      { key: 'image_text', title: 'Prompt na fotku inzerátu 4:3 — s textom', kind: 'prompt',
+        hint: 'To isté s veľkým nápisom česky: pozícia a sadzba, čitateľné aj v náhľade.' },
     ],
     bazos_sk: [
       { key: 'title', title: 'Titulok', must: true },
       { key: 'meta', title: 'Rubrika, lokalita a mzda', must: true },
       { key: 'body', title: 'Text inzerátu', must: true },
       { key: 'keywords', title: 'Kľúčové slová', hint: 'S diakritikou aj bez — ľudia hľadajú oboje.' },
+      // Fotka k inzerátu. Bazoš ju v zozname ukáže ako malý náhľad na šírku,
+      // takže prompty z kanála Obrázky (štvorec, na výšku) sa sem nehodia.
+      { key: 'image', title: 'Prompt na fotku inzerátu 4:3 — bez textu', kind: 'prompt',
+        hint: 'Bazoš ukáže fotku ako malý náhľad — jeden jasný motív, na šírku.' },
+      { key: 'image_text', title: 'Prompt na fotku inzerátu 4:3 — s textom', kind: 'prompt',
+        hint: 'To isté s veľkým nápisom slovensky: pozícia a sadzba, čitateľné aj v náhľade.' },
     ],
     fb_cz: [
       { key: 'short', title: 'Krátky príspevok do skupín', must: true },

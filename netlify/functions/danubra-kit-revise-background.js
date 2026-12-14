@@ -6,8 +6,9 @@
 //   block   kľúč jedného textu; bez neho sa upravujú všetky texty kanála,
 //           ktoré napísala appka (čo človek napísal alebo schválil, ostane)
 //   text    text z obrazovky, keď ho človek upravil a ešte neuložil
-//   rewrite napísať celý kanál nanovo podľa pravidiel a doplniť prázdne
-//           miesta (zatiaľ len Obrázky a prompty); pripomienka je nepovinná
+//   rewrite napísať nanovo podľa pravidiel a doplniť prázdne miesta:
+//           celý kanál Obrázky a prompty, alebo jeden prompt na obrázok
+//           v ktoromkoľvek kanáli (Bazoš); pripomienka je nepovinná
 //   job     značka z prehliadača — podľa nej appka spozná svoj výsledok
 //
 // Jeden text je hotový za pár sekúnd, celý kanál (jedenásť promptov) aj za
@@ -74,11 +75,11 @@ async function ask(prompt, list) {
  */
 async function run({ planId, channel, block = null, note, text = null, rewrite = false, userId = null }) {
   const pripomienka = R.noteText(note);
-  const nanovo = !!rewrite && !block;
+  const nanovo = !!rewrite;
   if (!planId) throw new Error('Chýba nábor.');
   if (!K.channel(channel)) throw new Error('Neznámy kanál.');
   if (block && !K.blockDef(channel, block)) throw new Error('Neznámy text.');
-  if (nanovo && !R.REWRITE.includes(channel)) throw new Error('Tento kanál sa nanovo píše len cez „Pregenerovať podklady".');
+  if (nanovo && !R.canRewrite(channel, block)) throw new Error('Toto sa nanovo píše len cez „Pregenerovať podklady".');
   if (!nanovo && pripomienka.length < 3) throw new Error('Napíšte, čo sa má zmeniť.');
 
   const { data: plan, error: ep } = await supabase

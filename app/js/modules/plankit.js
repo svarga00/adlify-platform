@@ -500,6 +500,8 @@ factsHtml(plan) {
             ${navrh ? UI.badge('návrh', 'blue') + UI.tip('Text napísala appka a nikto ho ešte neuložil. Keď ho skontrolujete a uložíte (fajka vpravo), berie sa ako schválený a pregenerovanie ho už neprepíše.') : ''}
             ${b.gaps ? UI.badge(`${b.gaps}× ${K.CHYBA}`, 'amber') + UI.tip(`${K.CHYBA} je značka pre údaj, ktorý appka v zadaní nenašla (napr. sadzba). Prepíšte ho skutočnou hodnotou — kým tam je, kanál nie je hotový.`) : ''}
             <span style="margin-left:auto;display:flex;gap:6px;">
+              ${!b.filled && b.kind === 'prompt' && window.DanubraRevise ? `<button class="btn btn-outline btn-sm kit-rev-btn" title="Appka napíše prompt podľa zhrnutia zákazky"
+                onclick="Kit.revise('${c.key}','${b.key}',{rewrite:true,btn:this})">${Icon('zap', 14)}<span>Napísať prompt</span></button>` : ''}
               ${b.filled ? `<button class="btn btn-ghost btn-sm kit-rev-btn" title="Napísať, čo sa má zmeniť — appka text upraví"
                 onclick="Kit.reviseOpen('${c.key}','${b.key}')">${Icon('edit', 14)}<span>Pripomienka</span></button>` : ''}
               ${b.filled ? `<button class="btn btn-ghost btn-sm" title="Skopírovať"
@@ -572,7 +574,7 @@ factsHtml(plan) {
           </div>
           ${last ? `<div class="kit-note kit-rev-last">${Icon('edit', 12)} Posledná pripomienka (${UI.date(last.at)}): ${UI.esc(last.note)}</div>` : ''}
           ${nanovo && nanovo.list.length ? `<div class="kit-rev-new">
-            <button class="btn btn-ghost btn-sm" onclick="Kit.revise('${c.key}', null, { rewrite: true })">${Icon('zap', 14)} Napísať nanovo, podrobne</button>
+            <button class="btn btn-ghost btn-sm" onclick="Kit.revise('${c.key}', null, { rewrite: true, btn: this })">${Icon('zap', 14)} Napísať nanovo, podrobne</button>
             <span>${chyba ? `doplní ${texty(chyba)}, ktoré chýbajú (napríklad české), a ` : ''}prepíše prompty podľa dnešných pravidiel${UI.tip('Podrobný prompt: kto a čo robí, prostredie, ochranné pomôcky, kompozícia podľa formátu, objektív, svetlo, farby značky a pomer strán. Prepíšu sa len texty od appky; čo ste napísali alebo schválili Vy, ostane. Pripomienka v poli vyššie sa použije, ak ju vyplníte.')}</span>
           </div>` : ''}
         </div>`;
@@ -618,11 +620,11 @@ factsHtml(plan) {
      * Upraví jeden text (s `block`) alebo všetky texty kanála podľa
      * pripomienky. S `rewrite` napíše kanál nanovo aj bez pripomienky.
      */
-    async revise(channel, block = null, { rewrite = false } = {}) {
+    async revise(channel, block = null, { rewrite = false, btn: klik = null } = {}) {
       if (this.revising) return UI.toast('Jedna úprava už beží — počkajte, kým dobehne', 'err');
       const box = document.getElementById(`rev-${channel}-${block || 'all'}`);
       const inp = box && box.querySelector('input');
-      const btn = rewrite ? box && box.parentElement.querySelector('.kit-rev-new button') : box && box.querySelector('button');
+      const btn = klik || (box && box.querySelector('button'));
       const note = inp ? inp.value.trim() : '';
       if (!rewrite && note.length < 3) { if (inp) inp.focus(); return UI.toast('Napíšte, čo sa má zmeniť', 'err'); }
 
