@@ -56,8 +56,8 @@ const MUST = K.FACTS.filter(f => f.must).map(f => f.key);
 // a jednoznačný.
 const BLOCKS = {
   web: ['title', 'slug', 'meta', 'perex', 'badges', 'about', 'requirements', 'offer', 'facts', 'faq', 'form'],
-  bazos_cz: ['title', 'meta', 'body', 'keywords'],
-  bazos_sk: ['title', 'meta', 'body', 'keywords'],
+  bazos_cz: ['title', 'meta', 'body', 'keywords', 'image', 'image_text'],
+  bazos_sk: ['title', 'meta', 'body', 'keywords', 'image', 'image_text'],
   fb_cz: ['short', 'long', 'urgent'],
   fb_sk: ['short', 'long', 'urgent'],
   ads_cz: ['primary1', 'primary2', 'headlines', 'description', 'setup'],
@@ -208,6 +208,8 @@ priprav podklady na nábor.
 JAZYKY
 - web, bazos_sk, fb_sk, ads_sk, voice_sk: slovensky
 - bazos_cz, fb_cz, ads_cz, voice_cz: česky
+- prompty na obrázky (bloky image a image_text na Bazoši a celý kanál images)
+  sú po anglicky; v jazyku kanála sú v nich len nápisy v úvodzovkách
 - images: prompty po anglicky (sú pre generátor obrázkov); nápisy v obrázku
   a texty do Canvy po slovensky (pt_1x1, pt_4x5, pt_9x16, canva) a po česky
   (pt_1x1_cz, pt_4x5_cz, pt_9x16_cz, canva_cz)
@@ -224,6 +226,8 @@ web: title (pozícia + krajina + mesto), slug (bez diakritiky, spojovníky),
 bazos_cz/bazos_sk: title (s cenou), meta (rubrika, lokalita, mzda), body
   (celý inzerát, odrážky bez emoji, kontakt na konci), keywords (kľúčové slová
   s diakritikou aj bez, oddelené čiarkou)
+  image, image_text (prompty na fotku inzerátu, po anglicky — podrobne v
+  časti OBRÁZKY nižšie)
 fb_cz/fb_sk: short (do skupín, 5 riadkov), long (na firemnú stránku),
   urgent (keď treba obsadiť hneď)
 ads_cz/ads_sk: primary1, primary2 (primárne texty), headlines (tri, každý na

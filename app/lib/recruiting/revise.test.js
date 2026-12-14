@@ -65,7 +65,37 @@ console.log('\nNapísať kanál nanovo');
   ok(R.instructions({ channel: 'images', list: t.list, rewrite: true, note: 'bez prilby' }).includes('PRIPOMIENKA KOLEGU (platí):\nbez prilby'), 'keď pripomienka je, platí aj pri písaní nanovo');
   eq(R.clean({ blocks: [{ block: 'pt_1x1_cz', body: 'Photo with headline "Svářeč Německo".' }, { block: 'canva', body: 'Nadpis: iný' }] }, t.list),
     [{ block: 'pt_1x1_cz', body: 'Photo with headline "Svářeč Německo".' }], 'prázdne miesto sa doplní, schválený text sa neprepíše ani keby ho model poslal');
-  eq(R.REWRITE, ['images'], 'nanovo sa takto píšu len obrázky — ostatné kanály majú pravidlá v celej príprave');
+  eq(R.REWRITE, ['images'], 'celý kanál sa takto píše len pri obrázkoch — ostatné kanály majú pravidlá v celej príprave');
+}
+
+console.log('\nFotka k inzerátu na Bazoši');
+{
+  for (const ch of ['bazos_cz', 'bazos_sk']) {
+    const b = K.blocks(ch);
+    ok(b.some(x => x.key === 'image' && x.kind === 'prompt' && !x.must) && b.some(x => x.key === 'image_text' && x.kind === 'prompt' && !x.must),
+      `${ch} má prompt na fotku bez textu aj s textom — nepovinné, staršie nábory ostanú hotové`);
+    eq(b.filter(x => x.must).map(x => x.key), ['title', 'meta', 'body'], `${ch}: povinné ostali titulok, rubrika a text`);
+  }
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'netlify', 'functions', 'danubra-analyze-brief.js'), 'utf8');
+  for (const ch of ['bazos_cz', 'bazos_sk']) {
+    eq(src.match(new RegExp(`${ch}: \\[([^\\]]+)\\]`))[1].replace(/[\s']/g, '').split(','), K.blocks(ch).map(x => x.key), `funkcia pozná tie isté bloky ${ch} ako obrazovka`);
+  }
+  const pravidla = R.imageRules('[XX]');
+  ok(/Aspect ratio 4:3/.test(pravidla) && /malý náhľad/.test(pravidla) && /bazos_cz česky/.test(pravidla), 'pravidlá: na šírku 4:3, jeden motív do malého náhľadu, nápis v jazyku kanála');
+
+  ok(R.canRewrite('bazos_cz', 'image') && R.canRewrite('bazos_sk', 'image_text') && R.canRewrite('images') && R.canRewrite('images', 'p_1x1'), 'prompt na obrázok sa dá napísať jedným klikom v každom kanáli');
+  ok(!R.canRewrite('bazos_cz') && !R.canRewrite('bazos_cz', 'body') && !R.canRewrite('web', 'title') && !R.canRewrite('bazos_cz', 'nic'), 'text inzerátu ani celý Bazoš takto nie — tie má celá príprava');
+
+  const rows = [row('bazos_cz', 'title', 'Elektrikář Německo 26 €/h'), row('bazos_cz', 'body', 'Hledáme elektrikáře do Ulmu.')];
+  eq(R.targets({ rows, channel: 'bazos_cz', block: 'image' }).list, [], 'prázdny prompt sa bežnou pripomienkou neupravuje');
+  const t = R.targets({ rows, channel: 'bazos_cz', block: 'image_text', fill: true }).list;
+  eq(t.map(x => [x.key, x.lang, x.textLang, x.body]), [['image_text', 'en', 'cs', '']], 'ale dá sa napísať prvýkrát: prompt po anglicky, nápis po česky');
+  const p = R.instructions({ plan: { analysis: { position: 'Elektrikár', rate: '26 €/h' } }, channel: 'bazos_cz', list: t, rewrite: true });
+  ok(p.includes('BLOK bazos_cz / image_text') && p.includes('nápisy v obrázku česky') && p.includes('(prázdny — napíš ho)') && p.includes('Aspect ratio 4:3') && p.includes('26 €/h'),
+    'zadanie pre Bazoš má pravidlá fotky, jazyk nápisu a fakty', p.slice(-500));
+  eq(R.targets({ rows: [], channel: 'images', block: 'pt_1x1_cz', fill: true }).list[0].textLang, 'cs', 'české prompty v Obrázkoch majú nápis po česky');
+  eq(R.targets({ rows: [], channel: 'images', block: 'p_1x1', fill: true }).list[0].textLang, null, 'prompt bez textu nápis nemá');
+  ok(!R.instructions({ channel: 'bazos_cz', list: R.targets({ rows, channel: 'bazos_cz', block: 'body' }).list, note: 'kratšie' }).includes('Aspect ratio'), 'pri texte inzerátu pravidlá obrázkov nie sú');
 }
 
 console.log('\nZadanie pre model');

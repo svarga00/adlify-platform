@@ -94,7 +94,25 @@ Výhody: (tri až štyri odrážky, každá dve až štyri slová, len z toho, �
 Výzva: (napríklad „Zavolajte ešte dnes")
 Kontakt: (telefón)
 Malým písmom: (forma spolupráce — živnosť, zmluva o dielo)
-Riadok, ktorého údaj nevieš a nie je povinný, vynechaj celý.`;
+Riadok, ktorého údaj nevieš a nie je povinný, vynechaj celý.
+
+Fotka k inzerátu na Bazoši (bazos_cz a bazos_sk: image, image_text) — prompt
+po anglicky, rovnako dlhý a v rovnakom poradí ako ostatné, ale:
+- na šírku, na konci „Aspect ratio 4:3.";
+- Bazoš fotku v zozname ukáže ako malý náhľad medzi desiatkami iných. Preto
+  jeden jasný motív: remeselník pri práci v strednom zábere, veľký v obraze
+  (zaberá aspoň polovicu šírky), tvár a ruky s náradím dobre viditeľné,
+  pokojné rozostrené pozadie, výrazný kontrast, žiadne drobné detaily, ktoré
+  sa v náhľade stratia;
+- má vyzerať ako skutočná fotka zo stavby alebo z dielne, nie ako reklamný
+  banner — taká na Bazoši zaberá najlepšie;
+- image: bez textu v obrázku;
+- image_text: tá istá scéna, celá vypísaná znova, a najviac dva veľké nápisy
+  čitateľné aj v malom náhľade: pozícia a krajina (najviac tri slová) a
+  sadzba („26 €/h"). Nadpis biely tučný na tmavomodrom (#0E2A47) pruhu
+  v spodnej tretine, sadzba v oranžovej (#EF771D) pilulke. Telefón do obrázka
+  nedávaj — je v texte inzerátu. Nápisy sú v jazyku kanála: bazos_cz česky,
+  bazos_sk slovensky. Veta „Render the text exactly as written…" platí aj tu.`;
   }
 
   /** V akom jazyku je blok napísaný: prompt po anglicky, inak podľa bloku a kanála. */
@@ -116,9 +134,9 @@ Riadok, ktorého údaj nevieš a nie je povinný, vynechaj celý.`;
    * schválený. Ku kanálu: všetky vyplnené, okrem tých, ktoré človek napísal
    * alebo schválil; tie sa bez výslovného pokynu neprepisujú.
    *
-   * `fill` (len ku kanálu): pridajú sa aj prázdne miesta — pri „napísať
-   * nanovo" sa majú doplniť, napríklad české texty v nábore pripravenom
-   * skôr, než pribudli.
+   * `fill`: berú sa aj prázdne miesta — pri „napísať nanovo" sa majú
+   * doplniť, napríklad české texty alebo prompt na Bazoš v nábore
+   * pripravenom skôr, než pribudli.
    *
    * @returns {{ list: Array, skipped: Array }}  riadky s `def` a `lang`
    */
@@ -128,14 +146,17 @@ Riadok, ktorého údaj nevieš a nie je povinný, vynechaj celý.`;
     const one = (def) => {
       const row = zive.find(r => r.block === def.key) || null;
       const body = block && text != null && String(text).trim() ? String(text) : String((row && row.body) || '');
+      const ch = K.channel(channel) || {};
       return { key: def.key, title: def.title, hint: def.hint || '', kind: def.kind || 'text',
-        lang: langOf(channel, def.key), row, body };
+        lang: langOf(channel, def.key), row, body,
+        // Prompt je po anglicky, ale nápis v obrázku je v jazyku bloku alebo kanála.
+        textLang: def.kind === 'prompt' ? (def.lang || ch.lang || null) : null };
     };
     if (block) {
       const def = defs.find(d => d.key === block);
       if (!def) return { list: [], skipped: [] };
       const t = one(def);
-      return { list: t.body.trim() ? [t] : [], skipped: [] };
+      return { list: (fill || t.body.trim()) ? [t] : [], skipped: [] };
     }
     const all = defs.map(one).filter(t => fill || t.body.trim());
     const locked = (t) => t.row && (t.row.source === 'human' || t.row.approved_at);
@@ -186,6 +207,17 @@ Riadok, ktorého údaj nevieš a nie je povinný, vynechaj celý.`;
   const REWRITE = ['images'];
 
   /**
+   * Dá sa to napísať nanovo (alebo prvýkrát) bez pripomienky? Celý kanál len
+   * tam, kde sú tu celé pravidlá; jeden text vtedy, keď je to prompt na
+   * obrázok — tie pravidlá platia pre každý kanál.
+   */
+  function canRewrite(channel, block = null) {
+    if (!block) return REWRITE.includes(channel);
+    const def = K.blockDef(channel, block);
+    return !!(def && def.kind === 'prompt');
+  }
+
+  /**
    * Zadanie pre model.
    * @param {Object} o  { plan, channel, list, note, earlier, rewrite }
    *   earlier  staršie pripomienky k tým istým textom (platia ďalej)
@@ -193,9 +225,10 @@ Riadok, ktorého údaj nevieš a nie je povinný, vynechaj celý.`;
    */
   function instructions({ plan = {}, channel, list = [], note = '', earlier = [], rewrite = false } = {}) {
     const ch = K.channel(channel) || {};
-    const obrazky = channel === 'images';
+    const obrazky = channel === 'images' || list.some(t => t.kind === 'prompt');
     const pripomienka = String(note || '').trim();
-    const texty = list.map(t => `--- BLOK ${t.key} · ${t.title} · jazyk: ${LANG[t.lang] || t.lang}`
+    const texty = list.map(t => `--- BLOK ${channel === 'images' ? '' : `${channel} / `}${t.key} · ${t.title} · jazyk: ${LANG[t.lang] || t.lang}`
+      + `${t.textLang ? ` · nápisy v obrázku ${LANG[t.textLang]}` : ''}`
       + `${t.hint ? ` · ${t.hint}` : ''}\n${t.body.trim() || '(prázdny — napíš ho)'}`).join('\n\n');
     const uvod = rewrite
       ? `Si asistent slovenskej firmy, ktorá posiela slovenských a českých živnostníkov
@@ -316,7 +349,7 @@ ${texty}`;
     return [...by.entries()].map(([kde, notes]) => `${kde}:\n${notes.map(x => `  - ${x}`).join('\n')}`).join('\n');
   }
 
-  const API = { MAX_NOTE, MAX_BODY, TOOL, REWRITE, imageRules, langOf, keyOf, targets, factsText, instructions, clean,
+  const API = { MAX_NOTE, MAX_BODY, TOOL, REWRITE, canRewrite, imageRules, langOf, keyOf, targets, factsText, instructions, clean,
     noteText, addNote, notesFor, lastNote, notesForRegen };
   if (typeof window !== 'undefined') window.DanubraRevise = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
