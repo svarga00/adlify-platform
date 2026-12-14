@@ -2,6 +2,8 @@
 // DANUBRA — značka verzie pri nasadení
 // ============================================================================
 // Netlify to spustí pred každým nasadením (netlify.toml → [build] command).
+// V repozitári je `app/version.json` s hodnotou „dev" — aby appka spustená
+// lokálne nehľadala súbor, ktorý nie je (404). Nasadenie ho prepíše.
 // Zapíše `app/version.json` s označením commitu. Otvorená appka si ho občas
 // prečíta a keď sa zmení, ponúkne „Obnoviť" (app/js/version.js) — inak by
 // človek s otvorenou kartou videl starú verziu, kým si stránku sám neobnoví.

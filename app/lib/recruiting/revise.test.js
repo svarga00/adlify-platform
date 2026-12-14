@@ -1,0 +1,124 @@
+// ============================================================================
+// DANUBRA — pripomienky k textom náboru (app/lib/recruiting/revise.js)
+// Spustenie:  node app/lib/recruiting/revise.test.js
+// ============================================================================
+const R = require('./revise.js');
+const K = require('./kit.js');
+
+let passed = 0, failed = 0;
+function ok(c, msg, extra) {
+  if (c) { passed++; console.log(`  ✓ ${msg}`); }
+  else { failed++; console.log(`  ✗ ${msg}${extra ? `\n    ${extra}` : ''}`); }
+}
+const eq = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), msg, `${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
+const row = (channel, block, body, o = {}) => ({ id: `${channel}-${block}`, channel, block, body, source: 'ai', ...o });
+
+console.log('Obrázky: česky aj slovensky');
+{
+  const keys = K.blocks('images').map(b => b.key);
+  ok(['pt_1x1_cz', 'pt_4x5_cz', 'pt_9x16_cz', 'canva_cz'].every(k => keys.includes(k)), 'prompty s textom aj texty do Canvy majú českú verziu', keys.join(' '));
+  eq(K.blocks('images').filter(b => b.must).map(b => b.key), ['p_1x1', 'p_4x5'], 'povinné ostali len dva prompty bez textu — staršie nábory neprestanú byť hotové');
+  eq([R.langOf('images', 'p_1x1'), R.langOf('images', 'pt_1x1_cz'), R.langOf('images', 'canva'), R.langOf('images', 'canva_cz'), R.langOf('fb_cz', 'short'), R.langOf('web', 'title')],
+    ['en', 'en', 'sk', 'cs', 'cs', 'sk'], 'prompt je po anglicky, texty podľa bloku a kanála');
+  const pravidla = R.imageRules('[XX]');
+  ok(/110 až 160\s+slovami/.test(pravidla) && /Aspect ratio/.test(pravidla) && /Avoid:/.test(pravidla), 'pravidlá žiadajú dlhý, konkrétny prompt s kompozíciou a pomerom strán');
+  ok(/pt_1x1_cz/.test(pravidla) && /canva_cz po česky/.test(pravidla), 'a hovoria, čo má byť po česky');
+
+  // Zoznam blokov vo funkcii musí sedieť s obrazovkou — inak by sa český text zahodil.
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'netlify', 'functions', 'danubra-analyze-brief.js'), 'utf8');
+  const zFunkcie = src.match(/images: \[([^\]]+)\]/)[1].replace(/[\s']/g, '').split(',');
+  eq(zFunkcie, keys, 'funkcia pozná tie isté bloky obrázkov ako obrazovka');
+  ok(src.includes('${R.imageRules(CHYBA)}'), 'a píše ich podľa tých istých pravidiel');
+}
+
+console.log('\nČo sa upravuje');
+{
+  const rows = [
+    row('images', 'p_1x1', 'Photo of a welder.'),
+    row('images', 'p_4x5', 'Photo of a welder, portrait.', { approved_at: '2026-12-01' }),
+    row('images', 'canva', 'Nadpis: Zvárač Nemecko', { source: 'human' }),
+    row('images', 'p_9x16', '   '),
+    row('images', 'file_1', '', { file_path: 'x.png' }),
+    row('images', 'pt_1x1', 'starý', { archived_at: '2026-12-01' }),
+    row('web', 'title', 'Zvárač'),
+  ];
+  const all = R.targets({ rows, channel: 'images' });
+  eq(all.list.map(t => t.key), ['p_1x1'], 'ku kanálu: len vyplnené texty od appky');
+  eq(all.skipped.map(t => t.key), ['p_4x5', 'canva'], 'čo človek schválil alebo napísal, ostane');
+  const one = R.targets({ rows, channel: 'images', block: 'canva' });
+  eq(one.list.map(t => [t.key, t.lang]), [['canva', 'sk']], 'k jednému textu: aj schválený — človek ho označil sám');
+  eq(R.targets({ rows, channel: 'images', block: 'p_1x1', text: 'Neuložená úprava.' }).list[0].body, 'Neuložená úprava.', 'vychádza sa z textu na obrazovke, aj keď nie je uložený');
+  eq(R.targets({ rows, channel: 'images', block: 'p_9x16' }).list, [], 'prázdny text sa neupravuje');
+  eq(R.targets({ rows, channel: 'images', block: 'nic' }).list, [], 'neznámy blok tiež nie');
+}
+
+console.log('\nNapísať kanál nanovo');
+{
+  const rows = [row('images', 'p_1x1', 'Photo of a welder.'), row('images', 'canva', 'Nadpis: Zvárač', { approved_at: '2026-12-01' }), row('images', 'file_1', '', { file_path: 'x.png' })];
+  const t = R.targets({ rows, channel: 'images', fill: true });
+  eq(t.list.map(x => x.key), K.blocks('images').map(b => b.key).filter(k => k !== 'canva'), 'píšu sa všetky miesta kanála vrátane prázdnych (českých), okrem schváleného');
+  eq(t.skipped.map(x => x.key), ['canva'], 'schválený text ostane');
+  ok(t.list.find(x => x.key === 'pt_1x1_cz').body === '' && t.list.find(x => x.key === 'canva_cz').lang === 'cs', 'prázdne miesto je prázdne a vie, že má byť po česky');
+  const p = R.instructions({ plan: { analysis: { position: 'Zvárač' } }, channel: 'images', list: t.list, rewrite: true });
+  ok(p.includes('BLOK pt_1x1_cz') && p.includes('(prázdny — napíš ho)') && p.includes('Vráť VŠETKY bloky') && p.includes('110 až 160') && !p.includes('PRIPOMIENKA KOLEGU'),
+    'zadanie žiada všetky bloky podľa pravidiel a pripomienku nevyžaduje');
+  ok(R.instructions({ channel: 'images', list: t.list, rewrite: true, note: 'bez prilby' }).includes('PRIPOMIENKA KOLEGU (platí):\nbez prilby'), 'keď pripomienka je, platí aj pri písaní nanovo');
+  eq(R.clean({ blocks: [{ block: 'pt_1x1_cz', body: 'Photo with headline "Svářeč Německo".' }, { block: 'canva', body: 'Nadpis: iný' }] }, t.list),
+    [{ block: 'pt_1x1_cz', body: 'Photo with headline "Svářeč Německo".' }], 'prázdne miesto sa doplní, schválený text sa neprepíše ani keby ho model poslal');
+  eq(R.REWRITE, ['images'], 'nanovo sa takto píšu len obrázky — ostatné kanály majú pravidlá v celej príprave');
+}
+
+console.log('\nZadanie pre model');
+{
+  const plan = { title: 'Zvárači Stuttgart', headcount: 2, analysis: { position: 'Zvárač TIG', place: 'Stuttgart', rate: '28 €/h', project: '(stavba v zadaní nie je)', housing: '[XX]' } };
+  const list = R.targets({ rows: [row('images', 'p_1x1', 'Photo of a welder.'), row('images', 'canva_cz', 'Nadpis: Svářeč Německo')], channel: 'images' }).list;
+  const p = R.instructions({ plan, channel: 'images', list, note: 'starší chlap, viac vidno halu', earlier: ['žiadna prilba'] });
+  ok(p.includes('starší chlap, viac vidno halu') && p.includes('- žiadna prilba'), 'pripomienka aj staršie pripomienky sú v zadaní');
+  ok(p.includes('BLOK p_1x1') && p.includes('jazyk: anglicky') && p.includes('BLOK canva_cz') && p.includes('jazyk: česky'), 'každý text má kľúč a jazyk');
+  ok(p.includes('Zvárač TIG') && p.includes('28 €/h') && !p.includes('stavba v zadaní nie je') && !/Ubytovanie:/.test(p), 'fakty áno, poznámky a nedoplnené údaje nie');
+  ok(p.includes('110 až 160') && p.includes('Pripomienka kolegu má prednosť'), 'pri obrázkoch dostane pravidlá promptu a vie, že pripomienka má prednosť');
+  const web = R.instructions({ plan, channel: 'web', list: R.targets({ rows: [row('web', 'title', 'Zvárač')], channel: 'web' }).list, note: 'kratšie' });
+  ok(!web.includes('110 až 160'), 'pri iných kanáloch pravidlá obrázkov nie sú');
+}
+
+console.log('\nČo z odpovede smie do databázy');
+{
+  const list = R.targets({ rows: [row('images', 'p_1x1', 'Photo of a welder.'), row('images', 'p_4x5', 'Portrait of a welder.'), row('images', 'canva', 'Nadpis: Zvárač')], channel: 'images' }).list;
+  const out = { blocks: [
+    { block: 'p_1x1', body: '  Photo of an older welder in a hall.  ' },
+    { block: 'p_4x5', body: 'Portrait of a welder.' },
+    { block: 'canva', body: 'Nadpis: Zvárač\nPilulka: [XX]', changed: true },
+    { block: 'p_9x16', body: 'O tento sme nežiadali.' },
+    { block: 'p_1x1', body: 'Druhýkrát ten istý.' },
+    { block: 'web', body: 'x' }, null, { block: 'canva' },
+  ] };
+  eq(R.clean(out, list), [{ block: 'p_1x1', body: 'Photo of an older welder in a hall.' }],
+    'len žiadané bloky, raz, zmenené — a bez značky [XX] (po jej vynechaní je text ten istý, takže sa nezapíše)');
+  eq(R.clean({ blocks: [{ block: 'p_1x1', body: 'Nový.', changed: false }] }, list), [], '„netýka sa“ sa nezapíše');
+  eq(R.clean({ blocks: [{ block: 'canva', body: 'Nadpis: Zvárač Nemecko\nPilulka: [XX]' }] }, list), [{ block: 'canva', body: 'Nadpis: Zvárač Nemecko' }], 'značka sa z nového textu vynechá');
+  eq(R.clean({ blocks: [{ block: 'p_1x1', body: 'x'.repeat(R.MAX_BODY + 1) }] }, list), [], 'nezmyselne dlhý text sa nezapíše');
+  eq([R.clean(null, list), R.clean({}, list), R.clean({ blocks: 'x' }, list)], [[], [], []], 'pokazená odpoveď nič nezapíše');
+}
+
+console.log('\nPripomienky sa pamätajú');
+{
+  let a = R.addNote({ rate: '28 €/h' }, { channel: 'images', block: 'p_1x1', note: '  starší   chlap ', by: 'u1', at: '2026-12-14T10:00:00Z' });
+  a = R.addNote(a, { channel: 'images', note: 'viac vidno halu', at: '2026-12-14T11:00:00Z' });
+  a = R.addNote(a, { channel: 'images', block: 'p_1x1', note: 'bez prilby', at: '2026-12-14T12:00:00Z' });
+  a = R.addNote(a, { channel: 'web', block: 'title', note: '' });
+  eq(a._notes.map(n => [n.key, n.note]), [['images/p_1x1', 'starší chlap'], ['images/*', 'viac vidno halu'], ['images/p_1x1', 'bez prilby']], 'pripomienky sa len pridávajú, prázdna sa nezapíše');
+  ok(a.rate === '28 €/h', 'zvyšok zhrnutia ostáva');
+  eq(R.notesFor(a, 'images', 'p_1x1').map(n => n.note), ['starší chlap', 'viac vidno halu', 'bez prilby'], 'k textu platia jeho pripomienky aj tie ku kanálu');
+  eq(R.notesFor(a, 'images', 'p_4x5').map(n => n.note), ['viac vidno halu'], 'k inému textu len tie ku kanálu');
+  eq(R.lastNote(a, 'images', 'p_1x1').note, 'bez prilby', 'posledná pripomienka k textu');
+  eq(R.lastNote(a, 'images', null).note, 'viac vidno halu', 'a posledná ku kanálu');
+  eq(R.lastNote(a, 'web', 'title'), null, 'kde žiadna nie je, nie je');
+  const regen = R.notesForRegen({ ...a, _notes: [...a._notes, { key: 'zly/kanal', note: 'x' }, { key: 'images/nic', note: 'y' }] });
+  ok(regen.includes('images / p_1x1 (Prompt 1:1 — bez textu):\n  - starší chlap\n  - bez prilby') && regen.includes('images — všetky texty kanála:\n  - viac vidno halu')
+    && !regen.includes('zly') && !regen.includes('- y'), 'pre celé pregenerovanie sú zoskupené podľa miesta, neznáme miesta sa vynechajú', regen);
+  eq(R.notesForRegen({}), '', 'bez pripomienok je to prázdne');
+  eq(R.noteText('x'.repeat(5000)).length, R.MAX_NOTE, 'pripomienka má rozumnú dĺžku');
+}
+
+console.log(`\n${passed} prešlo, ${failed} padlo\n`);
+process.exit(failed ? 1 : 0);

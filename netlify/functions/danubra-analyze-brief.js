@@ -45,6 +45,8 @@ const MODEL = process.env.CLAUDE_MODEL_TEXT || 'claude-sonnet-5-5';
 // Značka pre údaj, ktorý sa ešte nevie. Musí sedieť s `lib/recruiting/kit.js`.
 const CHYBA = '[XX]';
 const K = require('../../app/lib/recruiting/kit.js');
+// Pravidlá pre prompty na obrázky a pripomienky kolegu k textom.
+const R = require('../../app/lib/recruiting/revise.js');
 // Údaje, bez ktorých sa inzerát nedá zverejniť. Len pri nich má značka zmysel —
 // všetko ostatné, čo sa nevie, sa z textov vynechá.
 const MUST = K.FACTS.filter(f => f.must).map(f => f.key);
@@ -62,7 +64,8 @@ const BLOCKS = {
   ads_sk: ['primary1', 'primary2', 'headlines', 'description', 'setup'],
   voice_cz: ['script'],
   voice_sk: ['script'],
-  images: ['p_1x1', 'p_4x5', 'p_9x16', 'pt_1x1', 'pt_4x5', 'pt_9x16', 'canva'],
+  images: ['p_1x1', 'p_4x5', 'p_9x16', 'pt_1x1', 'pt_4x5', 'pt_9x16',
+    'pt_1x1_cz', 'pt_4x5_cz', 'pt_9x16_cz', 'canva', 'canva_cz'],
 };
 
 const FACTS = ['position', 'place', 'project', 'form', 'condition', 'housing', 'rate', 'start', 'duration', 'contact'];
@@ -205,7 +208,9 @@ priprav podklady na nábor.
 JAZYKY
 - web, bazos_sk, fb_sk, ads_sk, voice_sk: slovensky
 - bazos_cz, fb_cz, ads_cz, voice_cz: česky
-- images: prompty po anglicky (sú pre generátor obrázkov)
+- images: prompty po anglicky (sú pre generátor obrázkov); nápisy v obrázku
+  a texty do Canvy po slovensky (pt_1x1, pt_4x5, pt_9x16, canva) a po česky
+  (pt_1x1_cz, pt_4x5_cz, pt_9x16_cz, canva_cz)
 - voiceover: krátke vety; značky ako [confident] sú pokyny pre nástroj, nie
   text na prečítanie
 
@@ -225,11 +230,14 @@ ads_cz/ads_sk: primary1, primary2 (primárne texty), headlines (tri, každý na
   vlastnom riadku), description (jeden riadok), setup (cielenie, denný
   rozpočet — použi sumu z časti „Čo o nábore vieme z appky", formáty, tlačidlo
   — a pripomienka priznať kategóriu Zamestnanie)
-images: p_1x1, p_4x5, p_9x16 (fotorealistické prompty bez textu v obrázku),
-  pt_1x1, pt_4x5, pt_9x16 (to isté, ale s nápisom v obrázku — tmavomodrá
-  #0E2A47 a oranžová #EF771D, bez loga a bez názvu firmy), canva (texty, ktoré
-  sa dopĺňajú v Canve: nadpis, podnadpis, pruh, pilulka so sumou a telefónom)
+images: p_1x1, p_4x5, p_9x16 (prompty bez textu v obrázku), pt_1x1, pt_4x5,
+  pt_9x16 (s nápisom po slovensky), pt_1x1_cz, pt_4x5_cz, pt_9x16_cz (s nápisom
+  po česky), canva a canva_cz (texty, ktoré sa dopĺňajú v Canve) — podrobne
+  v časti OBRÁZKY nižšie
 voice_cz/voice_sk: script
+
+OBRÁZKY (images)
+${R.imageRules(CHYBA)}
 
 POLIA NÁBORU (plan)
 Vyplň len to, čo je v zadaní. Kľúč remesla musí byť presne jeden z kľúčov,
@@ -306,6 +314,10 @@ async function analyze(brief, plan, supplier, trades, marketing) {
     .map(([q, v]) => (String(v || '').trim() ? `${q} — ${String(v).trim()}` : null))
     .filter(Boolean).join('\n');
 
+  // Pripomienky kolegu k jednotlivým textom („starší chlap, viac vidno halu").
+  // Platia aj pri celom pregenerovaní — inak by ich nový text hneď zabudol.
+  const pripomienky = R.notesForRegen(a);
+
   const bloky = Object.entries(BLOCKS)
     .map(([ch, list]) => `${ch}: ${list.join(', ')}`).join('\n');
   // Zoznam remesiel ide modelu preto, aby `trade_key` sedel s databázou.
@@ -332,6 +344,8 @@ async function analyze(brief, plan, supplier, trades, marketing) {
           + `nič k nim nepridávaj a nič nezveličuj.\n${doplnky}\n\n` : '')
         + (odpovede ? 'ODPOVEDE KOLEGU NA OTÁZKY — platia ako zadanie, zapracuj ich do textov '
           + `a do zhrnutia (projekt, podmienka, ubytovanie):\n${odpovede}\n\n` : '')
+        + (pripomienky ? 'PRIPOMIENKY KOLEGU K TEXTOM — už ich raz žiadal, platia aj teraz. '
+          + `Texty daného kanála alebo bloku napíš rovno podľa nich:\n${pripomienky}\n\n` : '')
         + `ZADANIE OD KOLEGU:\n${brief}`,
     })),
   });

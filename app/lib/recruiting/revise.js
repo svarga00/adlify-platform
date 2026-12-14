@@ -1,0 +1,323 @@
+// ============================================================================
+// DANUBRA — pripomienky k textom náboru: „toto prepíš takto"
+// ============================================================================
+// Podklady píše appka a človek ich doteraz mohol len prepísať ručne alebo
+// nechať pregenerovať celé. Pri promptoch na obrázky to nestačí: výsledok sa
+// ladí vetou („starší chlap, viac vidno halu, menej oranžovej"), nie
+// prepisovaním stopäťdesiatich anglických slov.
+//
+// Pripomienka sa dá napísať k jednému textu alebo ku všetkým textom kanála.
+// Appka text podľa nej upraví, starú verziu odloží do archívu a pripomienku
+// si **zapamätá** (`analysis._notes`, len sa pridáva) — pri ďalšom
+// pregenerovaní ju dostane znova, inak by ju nový text hneď zabudol.
+//
+// Tu sú pravidlá bez siete a bez databázy: čo sa upravuje, čo sa modelu
+// povie a čo z jeho odpovede smie do databázy. Volanie modelu a zápis sú
+// v netlify/functions/danubra-kit-revise-background.js.
+//
+// Testy: node app/lib/recruiting/revise.test.js
+// ============================================================================
+(function () {
+  const K = (typeof window !== 'undefined' && window.DanubraKit)
+    || (typeof require === 'function' ? require('./kit.js') : null);
+
+  const MAX_NOTE = 1200;
+  const MAX_BODY = 8000;
+
+  /**
+   * Ako má vyzerať prompt na obrázok. Platí pri prvej príprave aj pri úprave
+   * podľa pripomienky — preto je na jednom mieste.
+   */
+  function imageRules(chyba) {
+    return `Prompt ide do generátora obrázkov a krátky prompt dá obrázok z fotobanky, aký
+má každý. Každý prompt preto píš ako JEDEN súvislý anglický odsek s 110 až 160
+slovami, konkrétne a v tomto poradí:
+1. Kto a čo robí: jeden remeselník (najviac dvaja) pri úkone typickom pre toto
+   remeslo, s presným nástrojom a materiálom v rukách — elektrikár zapája
+   rozvádzač a drží skúšačku, zvárač vedie TIG horák po rúre, sadrokartonár
+   skrutkuje dosku na CW profil. Muž 30 až 45 rokov, sústredený na prácu,
+   nepozerá do objektívu, nepózuje a neusmieva sa do kamery.
+2. Kde: prostredie zo zadania (novostavba bytového domu, výrobná hala, dielňa).
+   Keď ho nepoznáš, typické pracovisko remesla. Vždy čistá, usporiadaná nemecká
+   stavba — nie neporiadok a nie štúdio.
+3. Oblečenie a ochranné pomôcky, aké remeslo naozaj nosí (prilba, okuliare,
+   rukavice, reflexná vesta, zváracia kukla, pracovná obuv). Bez log, nápisov
+   a značiek na oblečení a náradí.
+4. Kompozícia podľa formátu — tri formáty sú tri rôzne zábery, nie tá istá
+   veta s iným pomerom strán:
+   1:1  — polodetail úkonu a rúk, človek v pravej tretine;
+   4:5  — stredný záber človeka pri práci od pása hore, mierne z boku;
+   9:16 — celá postava v prostredí na výšku, s priestorom nad hlavou.
+   Vždy napíš, kde je pokojná, málo členitá plocha na text (rozostrená stena,
+   strop, podlaha) — pri 1:1 ľavá tretina, pri 4:5 horná štvrtina, pri 9:16
+   horná tretina a spodná pätina.
+5. Fotografia: typ záberu, ohnisko (35 mm alebo 50 mm), clona f/2.8, malá
+   hĺbka ostrosti, fotené z výšky očí, ostrosť na rukách a tvári.
+6. Svetlo a farby: mäkké denné svetlo z okien alebo skoré ráno, jemné tiene,
+   prirodzené farby. V scéne jemné tmavomodré a oranžové akcenty (modré
+   montérky, oranžová prilba alebo vesta) — ladia s našou značkou.
+7. Kvalita: photorealistic editorial photograph, documentary style, natural
+   skin texture, realistic hands with five fingers, authentic worn tools,
+   fine material detail, no HDR look, no plastic skin.
+8. Veta „Avoid:" — text, letters, numbers, logos, watermarks, brand names,
+   distorted hands, extra fingers, cartoon, illustration, 3D render,
+   oversaturated colors, stock-photo smile. (Pri promptoch s textom z nej
+   vynechaj text, letters a numbers.)
+9. Úplne na konci pomer strán: „Aspect ratio 1:1." / „4:5." / „9:16."
+
+Prompty s textom (pt_*): tá istá scéna ako prompt bez textu v rovnakom
+formáte, celá vypísaná znova (nie odkaz „ako vyššie"), a k nej presný popis
+grafiky:
+- nápisy v úvodzovkách presne tak, ako majú byť v obrázku, s diakritikou.
+  Najviac tri krátke: nadpis (pozícia a krajina, najviac štyri slová), sadzba
+  („26 €/h") a telefón. Viac textu generátor pokazí;
+- kde čo je: nadpis v pokojnej ploche na tmavomodrom (#0E2A47) pruhu, biele
+  tučné bezpätkové písmo; sadzba v oranžovej (#EF771D) zaoblenej pilulke
+  s bielym písmom; telefón dole bielym písmom na tmavomodrom páse. Okraje
+  aspoň 8 % zo všetkých strán;
+- veta „Render the text exactly as written, with correct spelling and
+  diacritics, and no other text anywhere in the image.";
+- bez loga a bez názvu firmy.
+pt_1x1, pt_4x5, pt_9x16 majú nápisy po slovensky, pt_1x1_cz, pt_4x5_cz,
+pt_9x16_cz tie isté nápisy po česky. Prompt ostáva po anglicky, v danom jazyku
+sú len nápisy v úvodzovkách. Do promptu nikdy nepíš ${chyba}: nápis, ktorého
+údaj nevieš, vynechaj.
+
+Texty do Canvy — canva po slovensky, canva_cz po česky (preklad, nie iný
+obsah). Dopĺňajú sa na obrázky bez textu. Každý riadok začína štítkom:
+Nadpis: (najviac päť slov — pozícia a krajina)
+Nadpis B: a Nadpis C: (dve iné znenia na vyskúšanie)
+Podnadpis: (jedna veta — čo sa robí a kde)
+Pruh: (tri krátke fakty oddelené znakom „·" — napríklad nástup, trvanie, forma)
+Pilulka: (sadzba)
+Výhody: (tri až štyri odrážky, každá dve až štyri slová, len z toho, čo vieš)
+Výzva: (napríklad „Zavolajte ešte dnes")
+Kontakt: (telefón)
+Malým písmom: (forma spolupráce — živnosť, zmluva o dielo)
+Riadok, ktorého údaj nevieš a nie je povinný, vynechaj celý.`;
+  }
+
+  /** V akom jazyku je blok napísaný: prompt po anglicky, inak podľa bloku a kanála. */
+  function langOf(channel, block) {
+    const def = K.blockDef(channel, block) || {};
+    const ch = K.channel(channel) || {};
+    if (def.kind === 'prompt') return 'en';
+    return def.lang || ch.lang || 'sk';
+  }
+  const LANG = { sk: 'slovensky', cs: 'česky', en: 'anglicky' };
+
+  /** Kľúč pripomienky: `images/p_1x1` k jednému textu, `images/*` ku kanálu. */
+  const keyOf = (channel, block) => `${channel}/${block || '*'}`;
+
+  /**
+   * Ktoré texty sa budú upravovať.
+   *
+   * K jednému textu: práve ten — človek ho označil sám, takže aj keď je
+   * schválený. Ku kanálu: všetky vyplnené, okrem tých, ktoré človek napísal
+   * alebo schválil; tie sa bez výslovného pokynu neprepisujú.
+   *
+   * `fill` (len ku kanálu): pridajú sa aj prázdne miesta — pri „napísať
+   * nanovo" sa majú doplniť, napríklad české texty v nábore pripravenom
+   * skôr, než pribudli.
+   *
+   * @returns {{ list: Array, skipped: Array }}  riadky s `def` a `lang`
+   */
+  function targets({ rows = [], channel, block = null, text = null, fill = false } = {}) {
+    const defs = K.blocks(channel);
+    const zive = (rows || []).filter(r => r && !r.archived_at && !r.file_path && r.channel === channel);
+    const one = (def) => {
+      const row = zive.find(r => r.block === def.key) || null;
+      const body = block && text != null && String(text).trim() ? String(text) : String((row && row.body) || '');
+      return { key: def.key, title: def.title, hint: def.hint || '', kind: def.kind || 'text',
+        lang: langOf(channel, def.key), row, body };
+    };
+    if (block) {
+      const def = defs.find(d => d.key === block);
+      if (!def) return { list: [], skipped: [] };
+      const t = one(def);
+      return { list: t.body.trim() ? [t] : [], skipped: [] };
+    }
+    const all = defs.map(one).filter(t => fill || t.body.trim());
+    const locked = (t) => t.row && (t.row.source === 'human' || t.row.approved_at);
+    return { list: all.filter(t => !locked(t)), skipped: all.filter(t => locked(t) && t.body.trim()) };
+  }
+
+  const NAZOV = { position: 'Pozícia', place: 'Miesto', project: 'Projekt', form: 'Forma spolupráce',
+    condition: 'Podmienka', housing: 'Ubytovanie', rate: 'Sadzba pre živnostníka', start: 'Nástup',
+    duration: 'Trvanie zákazky', contact: 'Kontakt' };
+
+  /** Čo o zákazke vieme — aby úprava nevymýšľala a nestratila fakty. */
+  function factsText(plan = {}) {
+    const a = plan.analysis || {};
+    const riadky = K.FACTS.map((f) => {
+      const v = String(a[f.key] || '').trim();
+      if (!v || v.includes(K.CHYBA) || K.isNote(v)) return null;
+      return `${NAZOV[f.key] || f.title}: ${v}`;
+    }).filter(Boolean);
+    if (plan.title) riadky.unshift(`Nábor: ${plan.title}`);
+    if (plan.headcount) riadky.push(`Počet ľudí: ${plan.headcount}`);
+    return riadky.join('\n');
+  }
+
+  const TOOL = {
+    name: 'upravene_texty',
+    description: 'Texty upravené podľa pripomienky kolegu.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        blocks: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              block: { type: 'string', description: 'Kľúč bloku presne tak, ako je v zadaní.' },
+              body: { type: 'string', description: 'Celý nový text bloku, hotový na skopírovanie.' },
+              changed: { type: 'boolean', description: 'false, keď sa pripomienka tohto bloku netýka a text ostáva.' },
+            },
+            required: ['block', 'body'],
+          },
+        },
+      },
+      required: ['blocks'],
+    },
+  };
+
+  /** Kanály, ktoré sa dajú napísať nanovo jedným klikom — majú tu celé pravidlá. */
+  const REWRITE = ['images'];
+
+  /**
+   * Zadanie pre model.
+   * @param {Object} o  { plan, channel, list, note, earlier, rewrite }
+   *   earlier  staršie pripomienky k tým istým textom (platia ďalej)
+   *   rewrite  napísať celý kanál nanovo podľa pravidiel (aj prázdne miesta)
+   */
+  function instructions({ plan = {}, channel, list = [], note = '', earlier = [], rewrite = false } = {}) {
+    const ch = K.channel(channel) || {};
+    const obrazky = channel === 'images';
+    const pripomienka = String(note || '').trim();
+    const texty = list.map(t => `--- BLOK ${t.key} · ${t.title} · jazyk: ${LANG[t.lang] || t.lang}`
+      + `${t.hint ? ` · ${t.hint}` : ''}\n${t.body.trim() || '(prázdny — napíš ho)'}`).join('\n\n');
+    const uvod = rewrite
+      ? `Si asistent slovenskej firmy, ktorá posiela slovenských a českých živnostníkov
+na stavby v Nemecku. Napíš texty tohto kanála nanovo tak, aby presne spĺňali
+pravidlá nižšie.
+
+PRAVIDLÁ
+- Vráť VŠETKY bloky zo zoznamu, každý celý a hotový na skopírovanie.
+- Blok označený „(prázdny — napíš ho)" napíš prvýkrát.
+- Pri ostatných ber doterajší text ako východisko: scénu a fakty z neho
+  zachovaj, ale prepíš ho tak, aby mal dĺžku, poradie a podrobnosť podľa
+  pravidiel. Krátky jednovetový prompt nestačí.
+- Dodrž jazyk bloku (je pri ňom napísaný).
+`
+      : `Si asistent slovenskej firmy, ktorá posiela slovenských a českých živnostníkov
+na stavby v Nemecku. Kolega si prečítal texty k náboru a má k nim pripomienku.
+Uprav ich podľa nej.
+
+PRAVIDLÁ
+- Urob presne to, čo pripomienka žiada, a nič iné nemeň bez dôvodu.
+- Každý blok vráť CELÝ a hotový na skopírovanie — nie len zmenenú časť.
+- Zachovaj jazyk bloku (je pri ňom napísaný) a jeho tvar (štítky, odrážky,
+  riadky, dĺžku primeranú kanálu).
+- Keď sa pripomienka niektorého bloku netýka, vráť ho bez zmeny a daj
+  changed: false.
+`;
+    return `${uvod}- Nevymýšľaj si údaje o zákazke. Platí len to, čo je v časti „Čo o zákazke
+  vieme", a to, čo napísal kolega v pripomienke.
+- Nepíš značku ${K.CHYBA} ani „upresníme"; čo nevieš, vynechaj.
+- Žiadne emoji, žiadne superlatívy. Kandidátom vykáme.
+- Je to zmluva o dielo (Werkvertrag), nie prenájom ľudí.
+${obrazky ? `\nAKO MÁ VYZERAŤ PROMPT NA OBRÁZOK A TEXTY DO CANVY\n${imageRules(K.CHYBA)}\n
+Pripomienka kolegu má prednosť pred týmito pravidlami tam, kde si protirečia
+(napríklad keď chce dvoch ľudí, iné prostredie alebo iné farby).\n` : ''}
+KANÁL: ${ch.title || channel}${ch.lead ? ` — ${ch.lead}` : ''}
+
+ČO O ZÁKAZKE VIEME
+${factsText(plan) || '(nič)'}
+${earlier.length ? `\nSTARŠIE PRIPOMIENKY KOLEGU K TÝMTO TEXTOM — platia ďalej, nevracaj to, čo už raz žiadal zmeniť:\n${earlier.map(n => `- ${n}`).join('\n')}\n` : ''}
+${pripomienka ? `PRIPOMIENKA KOLEGU (${rewrite ? 'platí' : 'podľa nej uprav'}):\n${pripomienka}\n\n` : ''}TEXTY${rewrite ? '' : ' NA ÚPRAVU'}
+${texty}`;
+  }
+
+  /**
+   * Čo z odpovede modelu smie do databázy. Odpoveď je cudzí vstup: berú sa
+   * len bloky, o ktoré sme žiadali, s neprázdnym textom, ktorý sa naozaj
+   * zmenil — a bez značky [XX], ktorá v hotovom texte nemá čo robiť.
+   *
+   * @returns {{ block: string, body: string }[]}
+   */
+  function clean(out, list = []) {
+    const chcene = new Map(list.map(t => [t.key, t]));
+    const seen = new Set();
+    const res = [];
+    for (const b of (out && Array.isArray(out.blocks) ? out.blocks : [])) {
+      if (!b || typeof b.block !== 'string' || typeof b.body !== 'string') continue;
+      const t = chcene.get(b.block);
+      if (!t || seen.has(b.block) || b.changed === false) continue;
+      seen.add(b.block);
+      let body = b.body.replace(/\r\n/g, '\n').trim();
+      if (body.includes(K.CHYBA)) body = K.dropGaps(body);
+      if (!body || body.length > MAX_BODY) continue;
+      if (body === t.body.trim()) continue;
+      res.push({ block: b.block, body });
+    }
+    return res;
+  }
+
+  /** Pripomienka, ako sa smie uložiť: text bez okrajov, s rozumnou dĺžkou. */
+  function noteText(note) {
+    return String(note == null ? '' : note).replace(/\s+/g, ' ').trim().slice(0, MAX_NOTE);
+  }
+
+  /**
+   * Pridá pripomienku k náboru. Len pridáva — čo kto žiadal, sa nemaže.
+   * @returns {Object} nová `analysis`
+   */
+  function addNote(analysis, { channel, block = null, note, by = null, at = new Date().toISOString() } = {}) {
+    const a = { ...(analysis || {}) };
+    const text = noteText(note);
+    if (!text || !channel) return a;
+    a._notes = [...(Array.isArray(a._notes) ? a._notes : []), { key: keyOf(channel, block), note: text, at, by }];
+    return a;
+  }
+
+  /** Pripomienky k bloku: jeho vlastné aj tie ku celému kanálu, od najstaršej. */
+  function notesFor(analysis, channel, block = null) {
+    const all = (analysis && Array.isArray(analysis._notes)) ? analysis._notes : [];
+    const keys = block ? [keyOf(channel, block), keyOf(channel, null)] : null;
+    return all.filter(n => n && n.note && (keys ? keys.includes(n.key) : String(n.key || '').startsWith(`${channel}/`)));
+  }
+
+  /** Posledná pripomienka presne k tomuto miestu (blok alebo celý kanál). */
+  function lastNote(analysis, channel, block = null) {
+    const all = (analysis && Array.isArray(analysis._notes)) ? analysis._notes : [];
+    const k = keyOf(channel, block);
+    return all.filter(n => n && n.key === k).pop() || null;
+  }
+
+  /**
+   * Všetky pripomienky ako text pre celé pregenerovanie — aby nový text
+   * nezabudol, čo už kolega raz žiadal.
+   */
+  function notesForRegen(analysis) {
+    const all = (analysis && Array.isArray(analysis._notes)) ? analysis._notes : [];
+    const by = new Map();
+    for (const n of all) {
+      if (!n || !n.note || !n.key) continue;
+      const [channel, block] = String(n.key).split('/');
+      const ch = K.channel(channel);
+      if (!ch) continue;
+      const def = block && block !== '*' ? K.blockDef(channel, block) : null;
+      if (block !== '*' && !def) continue;
+      const kde = def ? `${channel} / ${block} (${def.title})` : `${channel} — všetky texty kanála`;
+      if (!by.has(kde)) by.set(kde, []);
+      by.get(kde).push(n.note);
+    }
+    return [...by.entries()].map(([kde, notes]) => `${kde}:\n${notes.map(x => `  - ${x}`).join('\n')}`).join('\n');
+  }
+
+  const API = { MAX_NOTE, MAX_BODY, TOOL, REWRITE, imageRules, langOf, keyOf, targets, factsText, instructions, clean,
+    noteText, addNote, notesFor, lastNote, notesForRegen };
+  if (typeof window !== 'undefined') window.DanubraRevise = API;
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+})();
