@@ -70,7 +70,7 @@ const fails = async (fn) => { try { await fn(); return null; } catch (e) { retur
     const sb = reset();
     model.out = { blocks: [{ block: 'p_1x1', body: 'Photorealistic photo of an older metalworker in a wide factory hall, square 1:1' }, { block: 'p_4x5', body: 'O tento nikto nežiadal.' }] };
     const r = await run({ planId: 'p1', channel: 'images', block: 'p_1x1', note: 'starší chlap, viac vidno halu', userId: 'u1' });
-    ok(JSON.stringify(r) === JSON.stringify({ changed: ['p_1x1'], same: 0, skipped: 0 }), 'upravil sa práve ten jeden text', JSON.stringify(r));
+    ok(JSON.stringify(r) === JSON.stringify({ changed: ['p_1x1'], same: 0, skipped: 0, why: '' }), 'upravil sa práve ten jeden text', JSON.stringify(r));
     const n = of(sb, 'p_1x1');
     ok(n.body.includes('older metalworker') && n.source === 'ai' && !n.approved_at && n.created_by === 'u1', 'nový text je návrh od appky', JSON.stringify(n));
     const stary = sb.db.danubra_plan_assets.find(a => a.id === 'a-p_1x1');
@@ -89,7 +89,7 @@ const fails = async (fn) => { try { await fn(); return null; } catch (e) { retur
     model.out = { blocks: [{ block: 'p_1x1', body: 'Two metalworkers at a band saw, square 1:1' }, { block: 'p_4x5', body: 'Photo of a metalworker checking a drawing, portrait 4:5', changed: false },
       { block: 'canva', body: 'Nadpis: Dvaja zámočníci' }] };
     const r = await run({ planId: 'p1', channel: 'images', note: 'chcem tam dvoch ľudí' });
-    ok(JSON.stringify(r) === JSON.stringify({ changed: ['p_1x1'], same: 1, skipped: 1 }), 'zmenil sa jeden, jeden ostal rovnaký, schválený sa preskočil', JSON.stringify(r));
+    ok(JSON.stringify(r) === JSON.stringify({ changed: ['p_1x1'], same: 1, skipped: 1, why: '' }), 'zmenil sa jeden, jeden ostal rovnaký, schválený sa preskočil', JSON.stringify(r));
     ok(of(sb, 'canva').body === 'Nadpis: Zámočník Nemecko' && of(sb, 'canva').source === 'human', 'text, ktorý človek schválil, appka neprepísala');
     ok(!model.prompts[0].includes('BLOK canva') && model.prompts[0].includes('BLOK p_4x5'), 'a modelu ho ani neposlala');
     ok(model.prompts[0].includes('- žiadna prilba'), 'staršia pripomienka ku kanálu platí ďalej');
@@ -137,7 +137,7 @@ const fails = async (fn) => { try { await fn(); return null; } catch (e) { retur
     const n = live(sb, 'bazos_cz').find(a => a.block === 'image_text');
     ok(r.changed[0] === 'image_text' && n && n.body.includes('Aspect ratio 4:3') && n.source === 'ai' && n.title === 'Prompt na fotku inzerátu 4:3 — s textom', 'prázdny prompt sa napíše ako návrh', JSON.stringify([r, n]));
     ok(live(sb, 'bazos_cz').find(a => a.block === 'body').body === 'Hledáme zámečníky do Ulmu.', 'text inzerátu ostal, aj keď ho model poslal');
-    ok(model.prompts[0].includes('BLOK bazos_cz / image_text') && model.prompts[0].includes('nápisy v obrázku česky') && model.prompts[0].includes('Aspect ratio 4:3') && !model.prompts[0].includes('BLOK bazos_cz / body'),
+    ok(model.prompts[0].includes('BLOK image_text ·') && model.prompts[0].includes('nápisy v obrázku česky') && model.prompts[0].includes('Aspect ratio 4:3') && !model.prompts[0].includes('BLOK body ·'),
       'model dostal len ten prompt, s pravidlami pre Bazoš');
     ok(model.max[0] >= 8000, 'a dosť miesta na odpoveď — s tesným limitom sa prvý ostrý pokus nedokončil', String(model.max[0]));
     ok(model.prompts[0].includes('- rukavice kvôli BOZP') && model.prompts[0].includes('Doladený český prompt s rukavicami'), 'drží sa toho, čo si kolega doladil v Obrázkoch — pripomienok aj hotového promptu');
@@ -148,6 +148,30 @@ const fails = async (fn) => { try { await fn(); return null; } catch (e) { retur
     const r2 = await run({ planId: 'p1', channel: 'bazos_cz', block: 'image_text', note: 'dvaja ľudia' });
     ok(r2.changed[0] === 'image_text' && live(sb, 'bazos_cz').filter(a => a.block === 'image_text').length === 1 && model.prompts[0].includes('110 až 160'),
       'a dá sa pripomienkovať — s tými istými pravidlami promptu');
+  }
+
+  console.log('\nText inzerátu na Bazoši — ostrý prípad z 28. 12.');
+  {
+    const bz = (block, body) => ({ ...asset(block, body), id: `s-${block}`, channel: 'bazos_sk' });
+    const stare = 'Hľadáme 2 živnostníkov.\n- Nástup: 30. 11. 2026\n- Stavba: [XX]\n\nKontakt: Partner und Service s. r. o., +421 910 523 958, info@punds.eu';
+    const sb = reset(PLAN({ contact: 'Partner und Service s. r. o., +421 910 523 958, info@punds.eu',
+      _notes: [{ key: 'images/*', note: 'telefonne cisla mozeme dat obe +421 910 523 958 +421 910 523 858', at: '2026-12-28T12:54:00Z' }] }), [...ASSETS(), bz('body', stare)]);
+    // Model vráti kľúč aj s kanálom — presne tak sa úprava predtým zahodila.
+    model.out = { blocks: [{ block: 'bazos_sk / body', body: 'Hľadáme živnostníkov.\n- Nástup: 4. 1. 2027\n- Stavba: [XX]\n\nKontakt: DANUBRA s. r. o., +421 910 523 958, +421 910 523 858, info@danubra.eu' }] };
+    const r = await run({ planId: 'p1', channel: 'bazos_sk', block: 'body', note: 'obe cisla a začiatok 4.1.2027', userId: 'u1' });
+    const n = live(sb, 'bazos_sk').find(a => a.block === 'body');
+    ok(JSON.stringify(r.changed) === JSON.stringify(['body']) && r.why === '', 'úprava sa zapísala, aj keď model vrátil kľúč s kanálom', JSON.stringify(r));
+    ok(n.body.includes('4. 1. 2027') && n.body.includes('+421 910 523 858') && n.body.includes('DANUBRA s. r. o.') && !n.body.includes('[XX]') && !n.body.includes('punds'),
+      'nový text má dátum, obe čísla, dnešný názov firmy a nedoplnené miesto je preč', n.body);
+    ok(sb.db.danubra_plan_assets.find(a => a.id === 's-body').archived_at, 'starý text je v archíve');
+    const p = model.prompts[0];
+    ok(p.includes('NAŠA FIRMA A KONTAKT DNES: DANUBRA s. r. o., +421 910 523 958') && p.includes('- telefonne cisla mozeme dat obe +421 910 523 958 +421 910 523 858') && p.includes('--- BLOK body ·'),
+      'model dostal dnešný kontakt firmy a vie, ktoré dve čísla sa myslia');
+
+    // Keď model naozaj nič nezmení, povie prečo — a človek to uvidí.
+    model.out = { blocks: [], reason: 'Neviem, ktoré druhé číslo myslíte.' };
+    const r2 = await run({ planId: 'p1', channel: 'bazos_sk', block: 'body', note: 'pridaj to číslo' });
+    ok(r2.changed.length === 0 && r2.why === 'Neviem, ktoré druhé číslo myslíte.', 'dôvod, prečo sa nič nezmenilo, ide na obrazovku', JSON.stringify(r2));
   }
 
   console.log('\nKeď to nejde, nič sa nezmení');

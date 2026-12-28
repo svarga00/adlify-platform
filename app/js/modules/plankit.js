@@ -697,7 +697,8 @@ factsHtml(plan) {
         const n = (job.changed || []).length;
         UI.toast(n
           ? `${rewrite ? 'Napísané' : 'Upravené'} — ${n} ${Shell.plural(n, 'text', 'texty', 'textov')}${job.skipped ? `, ${job.skipped} ${Shell.plural(job.skipped, 'schválený ostal', 'schválené ostali', 'schválených ostalo')}` : ''}. Pôvodné verzie sú v archíve.`
-          : (rewrite ? 'Appka texty nezmenila.' : 'Appka podľa pripomienky nenašla, čo zmeniť. Skúste ju napísať konkrétnejšie.'), n ? 'ok' : 'err');
+          : (job.why ? `Appka nič nezmenila: ${job.why}`
+            : rewrite ? 'Appka texty nezmenila.' : 'Appka podľa pripomienky nenašla, čo zmeniť. Skúste ju napísať konkrétnejšie.'), n ? 'ok' : 'err');
         this.revising = false;
         Danubra.renderRoute();
       } catch (e) {

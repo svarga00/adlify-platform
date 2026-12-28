@@ -203,6 +203,9 @@ priprav podklady na nábor.
 - Keď stavbu poznáš, vypichni ju: konkrétna stavba predáva, „niekde v Nemecku"
   nie. Keď ju nepoznáš, píš o práci a podmienkach, ktoré poznáš.
 - Otázku do FAQ, na ktorú nevieš odpovedať, vôbec nepíš.
+- Kontakt v textoch aj v zhrnutí je vždy naša firma, telefón a e-mail z časti
+  „Čo o nábore vieme z appky". Iný názov našej firmy alebo iný e-mail v starom
+  zhrnutí neopakuj — firma sa premenovala.
 - Žiadne emoji. Žiadne superlatívy. Toto čítajú remeselníci, nie marketéri.
 - Kandidátom vykáme. Otázky do telefonátu aj texty inzerátov píš vo vykaní
   („Máte živnosť?", „Ponúkame Vám…"), nikdy nie tykaním.

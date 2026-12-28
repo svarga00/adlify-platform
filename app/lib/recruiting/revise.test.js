@@ -91,7 +91,7 @@ console.log('\nFotka k inzerátu na Bazoši');
   const t = R.targets({ rows, channel: 'bazos_cz', block: 'image_text', fill: true }).list;
   eq(t.map(x => [x.key, x.lang, x.textLang, x.body]), [['image_text', 'en', 'cs', '']], 'ale dá sa napísať prvýkrát: prompt po anglicky, nápis po česky');
   const p = R.instructions({ plan: { analysis: { position: 'Elektrikár', rate: '26 €/h' } }, channel: 'bazos_cz', list: t, rewrite: true });
-  ok(p.includes('BLOK bazos_cz / image_text') && p.includes('nápisy v obrázku česky') && p.includes('(prázdny — napíš ho)') && p.includes('Aspect ratio 4:3') && p.includes('26 €/h'),
+  ok(p.includes('BLOK image_text ·') && !p.includes('bazos_cz / image_text') && p.includes('nápisy v obrázku česky') && p.includes('(prázdny — napíš ho)') && p.includes('Aspect ratio 4:3') && p.includes('26 €/h'),
     'zadanie pre Bazoš má pravidlá fotky, jazyk nápisu a fakty', p.slice(-500));
   eq(R.targets({ rows: [], channel: 'images', block: 'pt_1x1_cz', fill: true }).list[0].textLang, 'cs', 'české prompty v Obrázkoch majú nápis po česky');
   eq(R.targets({ rows: [], channel: 'images', block: 'p_1x1', fill: true }).list[0].textLang, null, 'prompt bez textu nápis nemá');
@@ -155,6 +155,29 @@ console.log('\nČo z odpovede smie do databázy');
   eq(R.clean({ blocks: [{ block: 'canva', body: 'Nadpis: Zvárač Nemecko\nPilulka: [XX]' }] }, list), [{ block: 'canva', body: 'Nadpis: Zvárač Nemecko' }], 'značka sa z nového textu vynechá');
   eq(R.clean({ blocks: [{ block: 'p_1x1', body: 'x'.repeat(R.MAX_BODY + 1) }] }, list), [], 'nezmyselne dlhý text sa nezapíše');
   eq([R.clean(null, list), R.clean({}, list), R.clean({ blocks: 'x' }, list)], [[], [], []], 'pokazená odpoveď nič nezapíše');
+}
+
+console.log('\nÚprava sa nesmie zahodiť kvôli tvaru kľúča');
+{
+  // Ostrý prípad z 28. 12.: pripomienka k textu inzerátu na Bazoši SK prebehla,
+  // ale nič sa nezmenilo — model vrátil kľúč aj s kanálom a appka ho nespoznala.
+  const rows = [row('bazos_sk', 'body', 'Nástup: 30. 11. 2026\nKontakt: Partner und Service s. r. o., +421 910 523 958, info@punds.eu'), row('bazos_sk', 'title', 'Montážnik Nemecko')];
+  const one = R.targets({ rows, channel: 'bazos_sk', block: 'body' }).list;
+  const novy = 'Nástup: 4. 1. 2027\nKontakt: DANUBRA s. r. o., +421 910 523 958, +421 910 523 858';
+  for (const kluc of ['body', 'bazos_sk / body', 'bazos_sk/body', 'BLOK body', ' body ', 'Text inzerátu']) {
+    eq(R.clean({ blocks: [{ block: kluc, body: novy }] }, one), [{ block: 'body', body: novy }], `kľúč „${kluc}" sa spozná`);
+  }
+  const all = R.targets({ rows, channel: 'bazos_sk' }).list;
+  eq(R.clean({ blocks: [{ block: 'bazos_sk / body', body: novy }, { block: 'bazos_sk / title', body: 'Montážnik Nemecko 27 €/h' }] }, all).map(x => x.block), ['body', 'title'], 'aj pri viacerých textoch naraz');
+  eq(R.clean({ blocks: [{ block: 'niečo iné', body: novy }, { block: 'title', body: 'x' }] }, all).map(x => x.block), ['title'], 'pri viacerých textoch sa neznámy kľúč neháda');
+  const p = R.instructions({ plan: { analysis: { contact: 'Partner und Service s. r. o., info@punds.eu' } }, channel: 'bazos_sk', list: one, note: 'obe čísla a začiatok 4.1.2027',
+    supplier: { name: 'DANUBRA s. r. o.', phone: '+421 910 523 958', email: 'info@danubra.eu' }, context: ['telefónne čísla môžeme dať obe +421 910 523 958 +421 910 523 858'] });
+  ok(p.includes('--- BLOK body ·') && !p.includes('BLOK bazos_sk'), 'v zadaní je kľúč holý, bez kanála');
+  ok(p.includes('NAŠA FIRMA A KONTAKT DNES: DANUBRA s. r. o., +421 910 523 958, info@danubra.eu') && p.includes('firma sa\npremenovala'), 'model dostane dnešný názov a kontakt firmy a vie, že starý má nahradiť');
+  ok(p.includes('- telefónne čísla môžeme dať obe +421 910 523 958 +421 910 523 858') && p.includes('len na pochopenie'), 'a vie, ktoré „obe čísla" kolega myslí — z pripomienky pri inom texte');
+  eq(R.contextNotes({ _notes: [{ key: 'images/*', note: 'obe čísla 958 a 858' }, { key: 'bazos_sk/body', note: 'kratšie' }, { key: 'bazos_sk/*', note: 'vykať' }, { key: 'web/title', note: 'bez mesta' }] }, 'bazos_sk', 'body'),
+    ['obe čísla 958 a 858', 'bez mesta'], 'súvislosti sú pripomienky z iných miest, nie tie vlastné');
+  eq([R.reasonOf({ reason: '  Neviem,   ktoré čísla myslíte. ' }), R.reasonOf({}), R.reasonOf(null), R.reasonOf({ reason: 5 })], ['Neviem, ktoré čísla myslíte.', '', '', ''], 'dôvod, prečo sa nič nezmenilo, sa dá ukázať človeku');
 }
 
 console.log('\nPripomienky sa pamätajú');
