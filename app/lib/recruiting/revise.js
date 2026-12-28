@@ -198,6 +198,7 @@ po anglicky, rovnako dlhý a v rovnakom poradí ako ostatné, ale:
             required: ['block', 'body'],
           },
         },
+        reason: { type: 'string', description: 'Len keď nič nemeníš alebo si nie si istý, čo kolega myslí: jednou vetou po slovensky prečo.' },
       },
       required: ['blocks'],
     },
@@ -225,11 +226,14 @@ po anglicky, rovnako dlhý a v rovnakom poradí ako ostatné, ale:
    *   style      čo kolega žiadal pri iných obrázkoch tohto náboru
    *   reference  prompt z kanála Obrázky, ktorý si už kolega doladil
    */
-  function instructions({ plan = {}, channel, list = [], note = '', earlier = [], rewrite = false, style = [], reference = null } = {}) {
+  function instructions({ plan = {}, channel, list = [], note = '', earlier = [], rewrite = false, style = [], reference = null, supplier = null, context = [] } = {}) {
+    const firma = supplier ? [supplier.name, supplier.phone, supplier.email].map(x => String(x || '').trim()).filter(Boolean).join(', ') : '';
     const ch = K.channel(channel) || {};
     const obrazky = channel === 'images' || list.some(t => t.kind === 'prompt');
     const pripomienka = String(note || '').trim();
-    const texty = list.map(t => `--- BLOK ${channel === 'images' ? '' : `${channel} / `}${t.key} · ${t.title} · jazyk: ${LANG[t.lang] || t.lang}`
+    // Kľúč bloku je v zadaní holý (`body`, nie `bazos_sk / body`): model ho
+    // vráti presne tak, ako ho dostal, a s kanálom pred ním sa úprava zahodila.
+    const texty = list.map(t => `--- BLOK ${t.key} · ${t.title} · jazyk: ${LANG[t.lang] || t.lang}`
       + `${t.textLang ? ` · nápisy v obrázku ${LANG[t.textLang]}` : ''}`
       + `${t.hint ? ` · ${t.hint}` : ''}\n${t.body.trim() || '(prázdny — napíš ho)'}`).join('\n\n');
     const uvod = rewrite
@@ -269,7 +273,10 @@ KANÁL: ${ch.title || channel}${ch.lead ? ` — ${ch.lead}` : ''}
 
 ČO O ZÁKAZKE VIEME
 ${factsText(plan) || '(nič)'}
-${earlier.length ? `\nSTARŠIE PRIPOMIENKY KOLEGU K TÝMTO TEXTOM — platia ďalej, nevracaj to, čo už raz žiadal zmeniť:\n${earlier.map(n => `- ${n}`).join('\n')}\n` : ''}
+${firma ? `\nNAŠA FIRMA A KONTAKT DNES: ${firma}\nKeď je v texte alebo vyššie v kontakte iný názov našej firmy alebo iný e-mail (firma sa
+premenovala), nahraď ho týmto. Telefónne číslo navyše pridaj len vtedy, keď ho kolega
+v pripomienke výslovne chce.\n` : ''}${context.length ? `\nČO KOLEGA NAPÍSAL PRI INÝCH TEXTOCH TOHTO NÁBORU — len na pochopenie, čo myslí touto
+pripomienkou (napríklad ktoré telefónne čísla alebo ktorý dátum). Nič iné podľa toho nemeň:\n${context.map(n => `- ${n}`).join('\n')}\n` : ''}${earlier.length ? `\nSTARŠIE PRIPOMIENKY KOLEGU K TÝMTO TEXTOM — platia ďalej, nevracaj to, čo už raz žiadal zmeniť:\n${earlier.map(n => `- ${n}`).join('\n')}\n` : ''}
 ${style.length ? `\nČO KOLEGA ŽIADAL PRI INÝCH OBRÁZKOCH TOHTO NÁBORU — drž sa toho aj tu (štýl,
 prostredie, ochranné pomôcky, čo zvýrazniť), pokiaľ to pre tento formát dáva zmysel:\n${style.map(n => `- ${n}`).join('\n')}\n` : ''}${reference ? `\nPROMPT Z KANÁLA OBRÁZKY, KTORÝ SI KOLEGA UŽ DOLADIL (${reference.title}) — vychádzaj
 z jeho scény, štýlu a nápisov; zmeň len to, čo si žiada tento formát:\n${reference.body.trim()}\n` : ''}
@@ -288,16 +295,20 @@ ${texty}`;
     const chcene = new Map(list.map(t => [t.key, t]));
     const seen = new Set();
     const res = [];
-    for (const b of (out && Array.isArray(out.blocks) ? out.blocks : [])) {
-      if (!b || typeof b.block !== 'string' || typeof b.body !== 'string') continue;
-      const t = chcene.get(b.block);
-      if (!t || seen.has(b.block) || b.changed === false) continue;
-      seen.add(b.block);
+    const bloky = (out && Array.isArray(out.blocks) ? out.blocks : []).filter(b => b && typeof b.block === 'string' && typeof b.body === 'string');
+    for (const b of bloky) {
+      // Model kľúč občas ozdobí („bazos_sk / body", „BLOK body"). Berie sa
+      // posledné slovo; a keď sme žiadali jeden text a prišiel jeden, je to on.
+      let key = b.block.split('/').pop().trim().split(/\s+/).pop();
+      if (!chcene.has(key) && list.length === 1 && bloky.length === 1) key = list[0].key;
+      const t = chcene.get(key);
+      if (!t || seen.has(key) || b.changed === false) continue;
+      seen.add(key);
       let body = b.body.replace(/\r\n/g, '\n').trim();
       if (body.includes(K.CHYBA)) body = K.dropGaps(body);
       if (!body || body.length > MAX_BODY) continue;
       if (body === t.body.trim()) continue;
-      res.push({ block: b.block, body });
+      res.push({ block: key, body });
     }
     return res;
   }
@@ -342,6 +353,21 @@ ${texty}`;
       .map(r => ({ r, d: defs.find(d => d.key === r.block) })).filter(x => x.d && fits(x.d))
       .sort((a, b) => String(b.r.created_at || '').localeCompare(String(a.r.created_at || '')));
     return kand.length ? { title: kand[0].d.title, body: String(kand[0].r.body) } : null;
+  }
+
+  /**
+   * Čo kolega napísal pri iných textoch tohto náboru — aby „obe čísla" pri
+   * Bazoši dávalo zmysel, keď tie čísla vypísal pri obrázkoch.
+   */
+  function contextNotes(analysis, channel, block = null) {
+    const all = (analysis && Array.isArray(analysis._notes)) ? analysis._notes : [];
+    const vlastne = new Set([keyOf(channel, block), keyOf(channel, null)]);
+    return all.filter(n => n && n.note && n.key && !vlastne.has(n.key)).map(n => n.note);
+  }
+
+  /** Prečo model nič nezmenil — veta pre človeka, alebo prázdny text. */
+  function reasonOf(out) {
+    return out && typeof out.reason === 'string' ? out.reason.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
   }
 
   /** Pripomienka, ako sa smie uložiť: text bez okrajov, s rozumnou dĺžkou. */
@@ -396,7 +422,7 @@ ${texty}`;
     return [...by.entries()].map(([kde, notes]) => `${kde}:\n${notes.map(x => `  - ${x}`).join('\n')}`).join('\n');
   }
 
-  const API = { MAX_NOTE, MAX_BODY, TOOL, REWRITE, canRewrite, maxTokens, styleNotes, reference, imageRules, langOf, keyOf, targets, factsText, instructions, clean,
+  const API = { MAX_NOTE, MAX_BODY, TOOL, REWRITE, canRewrite, maxTokens, styleNotes, contextNotes, reasonOf, reference, imageRules, langOf, keyOf, targets, factsText, instructions, clean,
     noteText, addNote, notesFor, lastNote, notesForRegen };
   if (typeof window !== 'undefined') window.DanubraRevise = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

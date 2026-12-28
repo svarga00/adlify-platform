@@ -109,8 +109,15 @@ async function run({ planId, channel, block = null, note, text = null, rewrite =
       .select('*').eq('plan_id', planId).eq('channel', 'images').is('archived_at', null).limit(200);
     reference = R.reference(obrazky || [], t.list.find(x => x.kind === 'prompt'));
   }
-  const out = await ask(R.instructions({ plan, channel, list: t.list, note: pripomienka, earlier, rewrite: nanovo, style, reference }), t.list);
+  // Firma sa premenovala a staršie texty nesú starý názov a e-mail — úprava
+  // má vždy písať dnešný kontakt z Nastavení.
+  const { data: cfg } = await supabase.from('danubra_settings').select('supplier').limit(1).maybeSingle();
+  // Čo kolega napísal pri iných textoch (napr. ktoré dve čísla), len na pochopenie.
+  const context = style.length ? [] : R.contextNotes(plan.analysis, channel, block).slice(-6);
+  const out = await ask(R.instructions({ plan, channel, list: t.list, note: pripomienka, earlier, rewrite: nanovo, style, reference,
+    supplier: (cfg && cfg.supplier) || null, context }), t.list);
   const nove = R.clean(out, t.list);
+  const why = nove.length ? '' : R.reasonOf(out);
 
   const changed = [];
   for (const n of nove) {
@@ -136,14 +143,14 @@ async function run({ planId, channel, block = null, note, text = null, rewrite =
 
   // Pripomienka sa zapamätá aj vtedy, keď model nič nezmenil — kolega ju
   // povedal a ďalšie pregenerovanie ju má poznať.
-  if (!pripomienka) return { changed, same: t.list.length - changed.length, skipped: t.skipped.length };
+  if (!pripomienka) return { changed, same: t.list.length - changed.length, skipped: t.skipped.length, why };
   const { data: fresh } = await supabase.from('danubra_recruitment_plans')
     .select('analysis').eq('id', planId).maybeSingle();
   const analysis = R.addNote((fresh && fresh.analysis) || plan.analysis || {},
     { channel, block, note: pripomienka, by: userId });
   await supabase.from('danubra_recruitment_plans').update({ analysis }).eq('id', planId);
 
-  return { changed, same: t.list.length - changed.length, skipped: t.skipped.length };
+  return { changed, same: t.list.length - changed.length, skipped: t.skipped.length, why };
 }
 
 exports.handler = async (event) => {
